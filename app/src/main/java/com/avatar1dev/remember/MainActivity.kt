@@ -29,7 +29,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: ReminderAdapter
     private lateinit var emptyState: View
     private lateinit var countLabel: TextView
+    private lateinit var titleInput: EditText
+    private lateinit var timeLabel: TextView
+    private lateinit var repeatLabel: TextView
+    private lateinit var formLabel: TextView
+    private lateinit var cancelEdit: TextView
+    private lateinit var addButton: TextView
     private var chosenAt: Long = 0L
+    private var chosenRepeat: Int = Reminder.REPEAT_NONE
+    private var editingId: Long? = null
     private val fmt = SimpleDateFormat("EEE, dd MMM, h:mm a", Locale.getDefault())
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -38,19 +46,29 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val titleInput = findViewById<EditText>(R.id.titleInput)
-        val timeLabel = findViewById<TextView>(R.id.timeLabel)
+        titleInput = findViewById(R.id.titleInput)
+        timeLabel = findViewById(R.id.timeLabel)
+        repeatLabel = findViewById(R.id.repeatLabel)
+        formLabel = findViewById(R.id.formLabel)
+        cancelEdit = findViewById(R.id.cancelEdit)
+        addButton = findViewById(R.id.addButton)
         val timeRow = findViewById<View>(R.id.timeRow)
+        val repeatRow = findViewById<View>(R.id.repeatRow)
         val recycler = findViewById<RecyclerView>(R.id.listView)
         emptyState = findViewById(R.id.emptyState)
         countLabel = findViewById(R.id.countLabel)
 
-        adapter = ReminderAdapter { item -> confirmDelete(item) }
+        adapter = ReminderAdapter(
+            onEdit = { item -> startEdit(item) },
+            onDelete = { item -> confirmDelete(item) }
+        )
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
 
-        chosenAt = nextMinute()
-        timeLabel.text = fmt.format(Date(chosenAt))
+        // Add the example reminders once on first launch.
+        ReminderStore.seedDefaults(this).forEach { AlarmScheduler.schedule(this, it) }
+
+        resetForm()
 
         timeRow.setOnClickListener {
             val cal = Calendar.getInstance().apply { timeInMillis = chosenAt }
@@ -63,29 +81,26 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (c.timeInMillis <= System.currentTimeMillis()) c.add(Calendar.DAY_OF_YEAR, 1)
                 chosenAt = c.timeInMillis
-                timeLabel.text = fmt.format(Date(chosenAt))
+                updateTimeLabel()
             }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true).show()
         }
 
-        findViewById<View>(R.id.addButton).setOnClickListener {
-            val title = titleInput.text.toString().trim()
-            if (title.isEmpty()) {
-                Toast.makeText(this, "Type a reminder first", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            if (chosenAt <= System.currentTimeMillis()) {
-                chosenAt = nextMinute()
-                timeLabel.text = fmt.format(Date(chosenAt))
-            }
-            val r = ReminderStore.add(this, title, chosenAt)
-            AlarmScheduler.schedule(this, r)
-            titleInput.setText("")
-            chosenAt = nextMinute()
-            timeLabel.text = fmt.format(Date(chosenAt))
-            refresh()
-            Toast.makeText(this, "Reminder set", Toast.LENGTH_SHORT).show()
-            askPermissions()
+        repeatRow.setOnClickListener {
+            val labels = Repeats.all.map { Repeats.label(it) }.toTypedArray()
+            val checked = Repeats.all.indexOf(chosenRepeat).coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle("Repeat")
+                .setSingleChoiceItems(labels, checked) { dialog, which ->
+                    chosenRepeat = Repeats.all[which]
+                    repeatLabel.text = Repeats.label(chosenRepeat)
+                    dialog.dismiss()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
         }
+
+        addButton.setOnClickListener { saveFromForm() }
+        cancelEdit.setOnClickListener { resetForm() }
 
         askPermissions()
     }
@@ -95,6 +110,64 @@ class MainActivity : AppCompatActivity() {
         refresh()
     }
 
+    private fun saveFromForm() {
+        val title = titleInput.text.toString().trim()
+        if (title.isEmpty()) {
+            Toast.makeText(this, "Type a reminder first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (chosenAt <= System.currentTimeMillis()) {
+            chosenAt = nextMinute()
+        }
+        val id = editingId
+        if (id != null) {
+            val old = ReminderStore.find(this, id)
+            if (old != null) {
+                AlarmScheduler.cancel(this, id)
+                val updated = old.copy(title = title, at = chosenAt, repeat = chosenRepeat)
+                ReminderStore.update(this, updated)
+                AlarmScheduler.schedule(this, updated)
+                Toast.makeText(this, "Reminder saved", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            val r = ReminderStore.add(this, title, chosenAt, chosenRepeat)
+            AlarmScheduler.schedule(this, r)
+            Toast.makeText(this, "Reminder set", Toast.LENGTH_SHORT).show()
+        }
+        resetForm()
+        refresh()
+        askPermissions()
+    }
+
+    private fun startEdit(item: Reminder) {
+        editingId = item.id
+        titleInput.setText(item.title)
+        titleInput.setSelection(titleInput.text.length)
+        chosenAt = item.at
+        chosenRepeat = item.repeat
+        updateTimeLabel()
+        repeatLabel.text = Repeats.label(chosenRepeat)
+        formLabel.text = "Edit reminder"
+        cancelEdit.visibility = View.VISIBLE
+        addButton.text = "Save changes"
+    }
+
+    private fun resetForm() {
+        editingId = null
+        titleInput.setText("")
+        chosenAt = nextMinute()
+        chosenRepeat = Reminder.REPEAT_NONE
+        updateTimeLabel()
+        repeatLabel.text = Repeats.label(chosenRepeat)
+        formLabel.text = "New reminder"
+        cancelEdit.visibility = View.GONE
+        addButton.text = "Add reminder"
+    }
+
+    private fun updateTimeLabel() {
+        timeLabel.text = fmt.format(Date(chosenAt))
+    }
+
     private fun confirmDelete(item: Reminder) {
         AlertDialog.Builder(this)
             .setTitle("Delete reminder?")
@@ -102,6 +175,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Delete") { _, _ ->
                 AlarmScheduler.cancel(this, item.id)
                 ReminderStore.remove(this, item.id)
+                if (editingId == item.id) resetForm()
                 refresh()
             }
             .setNegativeButton("Cancel", null)
