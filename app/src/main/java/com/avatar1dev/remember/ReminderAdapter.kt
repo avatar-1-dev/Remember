@@ -11,8 +11,10 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-class ReminderAdapter(private val onDelete: (Reminder) -> Unit) :
-    RecyclerView.Adapter<ReminderAdapter.Holder>() {
+class ReminderAdapter(
+    private val onEdit: (Reminder) -> Unit,
+    private val onDelete: (Reminder) -> Unit
+) : RecyclerView.Adapter<ReminderAdapter.Holder>() {
 
     private val items = mutableListOf<Reminder>()
     private val timeFmt = SimpleDateFormat("h:mm", Locale.getDefault())
@@ -36,15 +38,16 @@ class ReminderAdapter(private val onDelete: (Reminder) -> Unit) :
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = items[position]
         val date = Date(item.at)
+        val time = timeFmt.format(date) + " " + periodFmt.format(date)
         holder.timeText.text = timeFmt.format(date)
         holder.periodText.text = periodFmt.format(date)
         holder.titleText.text = item.title
-        holder.dateText.text = dayLabel(item.at) + " - " + timeFmt.format(date) + " " + periodFmt.format(date)
+        var detail = dayLabel(item.at) + " - " + time
+        val repeatText = Repeats.shortLabel(item.repeat)
+        if (repeatText.isNotEmpty()) detail += " - " + repeatText
+        holder.dateText.text = detail
         holder.deleteButton.setOnClickListener { onDelete(item) }
-        holder.itemView.setOnLongClickListener {
-            onDelete(item)
-            true
-        }
+        holder.itemView.setOnClickListener { onEdit(item) }
     }
 
     private fun dayLabel(at: Long): String {
