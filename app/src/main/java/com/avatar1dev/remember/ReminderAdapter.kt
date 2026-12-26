@@ -39,7 +39,7 @@ class ReminderAdapter(private val onDelete: (Reminder) -> Unit) :
         holder.timeText.text = timeFmt.format(date)
         holder.periodText.text = periodFmt.format(date)
         holder.titleText.text = item.title
-        holder.dateText.text = holder.dateText.context.getString(R.string.app_name).let { "" } + dayLabel(item.at) + " - " + timeFmt.format(date) + " " + periodFmt.format(date)
+        holder.dateText.text = dayLabel(item.at) + " - " + timeFmt.format(date) + " " + periodFmt.format(date)
         holder.deleteButton.setOnClickListener { onDelete(item) }
         holder.itemView.setOnLongClickListener {
             onDelete(item)

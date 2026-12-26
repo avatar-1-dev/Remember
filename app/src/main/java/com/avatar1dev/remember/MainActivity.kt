@@ -10,25 +10,27 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.ArrayAdapter
-import android.widget.Button
+import android.view.View
 import android.widget.EditText
-import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var adapter: ArrayAdapter<String>
+    private lateinit var adapter: ReminderAdapter
+    private lateinit var emptyState: View
+    private lateinit var countLabel: TextView
     private var chosenAt: Long = 0L
-    private val fmt = SimpleDateFormat("EEE, dd MMM HH:mm", Locale.getDefault())
+    private val fmt = SimpleDateFormat("EEE, dd MMM, h:mm a", Locale.getDefault())
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -38,15 +40,19 @@ class MainActivity : AppCompatActivity() {
 
         val titleInput = findViewById<EditText>(R.id.titleInput)
         val timeLabel = findViewById<TextView>(R.id.timeLabel)
-        val listView = findViewById<ListView>(R.id.listView)
+        val timeRow = findViewById<View>(R.id.timeRow)
+        val recycler = findViewById<RecyclerView>(R.id.listView)
+        emptyState = findViewById(R.id.emptyState)
+        countLabel = findViewById(R.id.countLabel)
 
-        adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, mutableListOf())
-        listView.adapter = adapter
+        adapter = ReminderAdapter { item -> confirmDelete(item) }
+        recycler.layoutManager = LinearLayoutManager(this)
+        recycler.adapter = adapter
 
         chosenAt = nextMinute()
         timeLabel.text = fmt.format(Date(chosenAt))
 
-        findViewById<Button>(R.id.pickTime).setOnClickListener {
+        timeRow.setOnClickListener {
             val cal = Calendar.getInstance().apply { timeInMillis = chosenAt }
             TimePickerDialog(this, { _, h, m ->
                 val c = Calendar.getInstance().apply {
@@ -61,7 +67,7 @@ class MainActivity : AppCompatActivity() {
             }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true).show()
         }
 
-        findViewById<Button>(R.id.addButton).setOnClickListener {
+        findViewById<View>(R.id.addButton).setOnClickListener {
             val title = titleInput.text.toString().trim()
             if (title.isEmpty()) {
                 Toast.makeText(this, "Type a reminder first", Toast.LENGTH_SHORT).show()
@@ -81,24 +87,6 @@ class MainActivity : AppCompatActivity() {
             askPermissions()
         }
 
-        listView.setOnItemLongClickListener { _, _, pos, _ ->
-            val list = ReminderStore.load(this).sortedBy { it.at }
-            if (pos in list.indices) {
-                val item = list[pos]
-                AlertDialog.Builder(this)
-                    .setTitle("Delete reminder?")
-                    .setMessage(item.title)
-                    .setPositiveButton("Delete") { _, _ ->
-                        AlarmScheduler.cancel(this, item.id)
-                        ReminderStore.remove(this, item.id)
-                        refresh()
-                    }
-                    .setNegativeButton("Cancel", null)
-                    .show()
-            }
-            true
-        }
-
         askPermissions()
     }
 
@@ -107,11 +95,24 @@ class MainActivity : AppCompatActivity() {
         refresh()
     }
 
+    private fun confirmDelete(item: Reminder) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete reminder?")
+            .setMessage(item.title)
+            .setPositiveButton("Delete") { _, _ ->
+                AlarmScheduler.cancel(this, item.id)
+                ReminderStore.remove(this, item.id)
+                refresh()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun refresh() {
         val list = ReminderStore.load(this).sortedBy { it.at }
-        adapter.clear()
-        list.forEach { adapter.add(it.title + "\n" + fmt.format(Date(it.at))) }
-        adapter.notifyDataSetChanged()
+        adapter.submit(list)
+        emptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+        countLabel.text = if (list.isEmpty()) "" else list.size.toString() + " set"
     }
 
     private fun nextMinute(): Long {
