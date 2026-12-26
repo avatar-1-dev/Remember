@@ -234,7 +234,7 @@ class MainActivity : AppCompatActivity() {
                         .setMessage("Remember needs the alarm permission to call you on time. Allow it in settings.")
                         .setPositiveButton("Open settings") { _, _ ->
                             startActivity(
-                                Intent(Settings.ACTION_REQUEST_EXACT_ALARM, Uri.parse("package:$packageName"))
+                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
                             )
                         }
                         .setNegativeButton("Later", null)
