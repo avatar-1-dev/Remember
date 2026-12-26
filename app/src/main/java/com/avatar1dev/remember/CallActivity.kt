@@ -20,6 +20,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
+import java.util.Locale
 
 class CallActivity : AppCompatActivity() {
     private var ringtone: Ringtone? = null
@@ -29,7 +30,8 @@ class CallActivity : AppCompatActivity() {
     private var pendingSpeak: String? = null
     private var reminderId: Long = 0L
     private var title: String = ""
-    private var voice = Voices.default
+    private var voiceName: String = ""
+    private var voiceFemale: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,9 +49,21 @@ class CallActivity : AppCompatActivity() {
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true
-                pendingSpeak?.let {
-                    speakNow(it)
-                    pendingSpeak = null
+                runOnUiThread {
+                    // First call and no voice picked yet: use the first real voice on the phone.
+                    if (voiceName.isEmpty()) {
+                        val first = Voices.available(tts!!, Locale.getDefault()).firstOrNull()
+                        if (first != null) {
+                            voiceName = first.name
+                            voiceFemale = first.isFemale
+                            AppPrefs.setVoice(this, voiceName, voiceFemale)
+                            updateCallUi()
+                        }
+                    }
+                    pendingSpeak?.let {
+                        speakNow(it)
+                        pendingSpeak = null
+                    }
                 }
             }
         }
@@ -98,11 +112,12 @@ class CallActivity : AppCompatActivity() {
     }
 
     private fun updateCallUi() {
-        voice = Voices.get(AppPrefs.voiceId(this))
+        voiceName = AppPrefs.voiceName(this)
+        voiceFemale = AppPrefs.voiceFemale(this)
         val avatar = findViewById<ImageView>(R.id.callerAvatar)
-        avatar.setImageResource(Avatars.iconFor(voice.id))
+        avatar.setImageResource(Avatars.iconFor(voiceFemale))
         avatar.backgroundTintList = ColorStateList.valueOf(
-            Avatars.colorFor(voice.id, Avatars.seedFor(title, reminderId))
+            Avatars.colorFor(voiceFemale, Avatars.seedFor(title, reminderId))
         )
         findViewById<TextView>(R.id.callerName).text = "Remember"
         findViewById<TextView>(R.id.reminderText).text = title
@@ -129,7 +144,7 @@ class CallActivity : AppCompatActivity() {
 
     private fun speakNow(text: String) {
         val engine = tts ?: return
-        Voices.apply(engine, voice)
+        Voices.apply(engine, voiceName, voiceFemale)
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "remember_tts_" + System.currentTimeMillis())
     }
 
@@ -203,7 +218,7 @@ class CallActivity : AppCompatActivity() {
         private fun actionCode(id: Long, slot: Int): Int = (notifyId(id) % 100_000_000) * 10 + slot
 
         fun start(context: Context, id: Long, title: String) {
-            val callVoice = Voices.get(AppPrefs.voiceId(context))
+            val female = AppPrefs.voiceFemale(context)
             val seed = Avatars.seedFor(title, id)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val intent = Intent(context, CallActivity::class.java).apply {
@@ -252,7 +267,7 @@ class CallActivity : AppCompatActivity() {
 
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_call)
-                .setLargeIcon(Avatars.bitmap(context, callVoice.id, seed))
+                .setLargeIcon(Avatars.bitmap(context, female, seed))
                 .setContentTitle("Remember")
                 .setContentText(title)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
