@@ -36,8 +36,16 @@ class CallActivity : AppCompatActivity() {
         reminderId = intent.getLongExtra(EXTRA_ID, 0L)
         title = intent.getStringExtra(EXTRA_TITLE) ?: "Reminder"
 
-        // The reminder has fired. Remove it from the pending list.
-        ReminderStore.remove(this, reminderId)
+        // The reminder has fired. Move a repeating reminder to its next time.
+        // Remove a one-time reminder from the pending list.
+        val found = ReminderStore.find(this, reminderId)
+        if (found != null && found.repeat != Reminder.REPEAT_NONE) {
+            val updated = found.copy(at = Repeats.nextAt(found.at, found.repeat))
+            ReminderStore.update(this, updated)
+            AlarmScheduler.schedule(this, updated)
+        } else {
+            ReminderStore.remove(this, reminderId)
+        }
 
         findViewById<TextView>(R.id.callerName).text = "Remember"
         findViewById<TextView>(R.id.reminderText).text = title
