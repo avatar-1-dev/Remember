@@ -22,11 +22,13 @@ import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.radiobutton.MaterialRadioButton
+import java.util.Locale
 
 class SettingsActivity : AppCompatActivity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSample: String? = null
+    private var realVoices: List<RealVoice> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (AppPrefs.dynamicColor(this)) DynamicColors.applyToActivityIfAvailable(this)
@@ -49,28 +51,34 @@ class SettingsActivity : AppCompatActivity() {
             recreate()
         }
 
-        // Caller voice list: 5 male and 5 female voices.
-        val group = findViewById<RadioGroup>(R.id.voiceGroup)
-        val selected = AppPrefs.voiceId(this)
-        Voices.all.forEach { v ->
-            val rb = MaterialRadioButton(this)
-            rb.id = View.generateViewId()
-            rb.text = v.label
-            rb.textSize = 15f
-            rb.tag = v.id
-            rb.isChecked = v.id == selected
-            val lp = RadioGroup.LayoutParams(
-                RadioGroup.LayoutParams.MATCH_PARENT,
-                RadioGroup.LayoutParams.WRAP_CONTENT
-            )
-            group.addView(rb, lp)
-        }
-        group.setOnCheckedChangeListener { g, checkedId ->
+        // Real caller voices: ask the phone's text-to-speech engine for its voices.
+        findViewById<TextView>(R.id.voiceStatus).text = "Looking for voices on this phone..."
+        findViewById<RadioGroup>(R.id.voiceGroup).setOnCheckedChangeListener { g, checkedId ->
             val checked = g.findViewById<MaterialRadioButton>(checkedId)
-            val id = checked?.tag as? Int ?: return@setOnCheckedChangeListener
-            AppPrefs.setVoiceId(this, id)
+            val name = checked?.tag as? String ?: return@setOnCheckedChangeListener
+            val voice = realVoices.firstOrNull { it.name == name } ?: return@setOnCheckedChangeListener
+            AppPrefs.setVoice(this, voice.name, voice.isFemale)
         }
         findViewById<MaterialButton>(R.id.testVoiceButton).setOnClickListener { testVoice() }
+        findViewById<MaterialButton>(R.id.ttsSettingsButton).setOnClickListener { openPhoneVoiceSettings() }
+
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                ttsReady = true
+                runOnUiThread {
+                    populateVoices()
+                    pendingSample?.let {
+                        runTestVoice(it)
+                        pendingSample = null
+                    }
+                }
+            } else {
+                runOnUiThread {
+                    findViewById<TextView>(R.id.voiceStatus).text =
+                        "The text-to-speech engine did not start. Open phone voice settings to install one."
+                }
+            }
+        }
 
         findViewById<MaterialButton>(R.id.popupSettingsButton).setOnClickListener { openPopupSettings() }
         findViewById<MaterialButton>(R.id.notifSettingsButton).setOnClickListener {
@@ -89,6 +97,61 @@ class SettingsActivity : AppCompatActivity() {
             ""
         }
         findViewById<TextView>(R.id.versionLabel).text = "Remember $version"
+    }
+
+    private fun populateVoices() {
+        val engine = tts ?: return
+        realVoices = Voices.available(engine, Locale.getDefault())
+        val group = findViewById<RadioGroup>(R.id.voiceGroup)
+        val status = findViewById<TextView>(R.id.voiceStatus)
+        group.removeAllViews()
+
+        if (realVoices.isEmpty()) {
+            status.text =
+                "No real voices found for this language. Open phone voice settings and install a text-to-speech engine or voice data."
+            return
+        }
+
+        val males = realVoices.count { it.gender == "Male" }
+        val females = realVoices.count { it.gender == "Female" }
+        status.text = if (males + females > 0) {
+            "Found " + realVoices.size + " real voices on this phone: " +
+                males + " male, " + females + " female. They come from the phone's text-to-speech engine."
+        } else {
+            "Found " + realVoices.size + " real voices on this phone."
+        }
+
+        var selected = AppPrefs.voiceName(this)
+        if (realVoices.none { it.name == selected }) {
+            val first = realVoices.first()
+            selected = first.name
+            AppPrefs.setVoice(this, first.name, first.isFemale)
+        }
+
+        realVoices.forEach { v ->
+            val rb = MaterialRadioButton(this)
+            rb.id = View.generateViewId()
+            rb.text = v.label
+            rb.textSize = 15f
+            rb.tag = v.name
+            rb.isChecked = v.name == selected
+            val lp = RadioGroup.LayoutParams(
+                RadioGroup.LayoutParams.MATCH_PARENT,
+                RadioGroup.LayoutParams.WRAP_CONTENT
+            )
+            group.addView(rb, lp)
+        }
+    }
+
+    private fun openPhoneVoiceSettings() {
+        try {
+            startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Exception) {
+            }
+        }
     }
 
     override fun onResume() {
@@ -144,19 +207,21 @@ class SettingsActivity : AppCompatActivity() {
             tts = TextToSpeech(this) { status ->
                 if (status == TextToSpeech.SUCCESS) {
                     ttsReady = true
-                    pendingSample?.let {
-                        runTestVoice(it)
-                        pendingSample = null
+                    runOnUiThread {
+                        populateVoices()
+                        runTestVoice(SAMPLE)
                     }
                 }
             }
         }
-        if (ttsReady) runTestVoice(SAMPLE) else pendingSample = SAMPLE
+        if (ttsReady && realVoices.isNotEmpty()) runTestVoice(SAMPLE) else pendingSample = SAMPLE
     }
 
     private fun runTestVoice(text: String) {
         val engine = tts ?: return
-        Voices.apply(engine, Voices.get(AppPrefs.voiceId(this)))
+        val name = AppPrefs.voiceName(this).ifEmpty { realVoices.firstOrNull()?.name ?: "" }
+        val female = realVoices.firstOrNull { it.name == name }?.isFemale ?: AppPrefs.voiceFemale(this)
+        Voices.apply(engine, name, female)
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "voice_test_" + System.currentTimeMillis())
     }
 
