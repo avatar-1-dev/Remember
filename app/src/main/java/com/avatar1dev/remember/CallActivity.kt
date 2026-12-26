@@ -1,10 +1,12 @@
 package com.avatar1dev.remember
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
@@ -14,11 +16,10 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
 import android.view.View
-import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
-import java.util.Locale
 
 class CallActivity : AppCompatActivity() {
     private var ringtone: Ringtone? = null
@@ -28,31 +29,23 @@ class CallActivity : AppCompatActivity() {
     private var pendingSpeak: String? = null
     private var reminderId: Long = 0L
     private var title: String = ""
+    private var voice = Voices.default
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_call)
 
-        reminderId = intent.getLongExtra(EXTRA_ID, 0L)
-        title = intent.getStringExtra(EXTRA_TITLE) ?: "Reminder"
-
-        // The reminder has fired. Move a repeating reminder to its next time.
-        // Remove a one-time reminder from the pending list.
-        val found = ReminderStore.find(this, reminderId)
-        if (found != null && found.repeat != Reminder.REPEAT_NONE) {
-            val updated = found.copy(at = Repeats.nextAt(found.at, found.repeat))
-            ReminderStore.update(this, updated)
-            AlarmScheduler.schedule(this, updated)
-        } else {
-            ReminderStore.remove(this, reminderId)
+        // The reminder has fired. Move a repeating reminder to its next time,
+        // or remove a one-time reminder. If it was already handled, close.
+        if (!bindIntent(intent)) {
+            cancelNotificationById(intent.getLongExtra(EXTRA_ID, 0L))
+            finish()
+            return
         }
-
-        findViewById<TextView>(R.id.callerName).text = "Remember"
-        findViewById<TextView>(R.id.reminderText).text = title
+        updateCallUi()
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.getDefault()
                 ttsReady = true
                 pendingSpeak?.let {
                     speakNow(it)
@@ -61,18 +54,18 @@ class CallActivity : AppCompatActivity() {
             }
         }
 
-        findViewById<Button>(R.id.answerButton).setOnClickListener { answer() }
-        findViewById<Button>(R.id.declineButton).setOnClickListener {
+        findViewById<View>(R.id.answerButton).setOnClickListener { answer() }
+        findViewById<View>(R.id.declineButton).setOnClickListener {
             cancelNotification()
             stopRinging()
             finish()
         }
-        findViewById<Button>(R.id.doneButton).setOnClickListener {
+        findViewById<View>(R.id.doneButton).setOnClickListener {
             cancelNotification()
             stopRinging()
             finish()
         }
-        findViewById<Button>(R.id.snoozeButton).setOnClickListener {
+        findViewById<View>(R.id.snoozeButton).setOnClickListener {
             cancelNotification()
             stopRinging()
             val next = System.currentTimeMillis() + 10 * 60 * 1000L
@@ -81,7 +74,44 @@ class CallActivity : AppCompatActivity() {
             finish()
         }
 
-        startRinging()
+        if (intent.getBooleanExtra(EXTRA_ANSWER, false)) answer() else startRinging()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val newId = intent.getLongExtra(EXTRA_ID, 0L)
+        if (!ReminderFire.consume(this, newId)) return
+        stopRinging()
+        tts?.stop()
+        reminderId = newId
+        title = intent.getStringExtra(EXTRA_TITLE) ?: "Reminder"
+        resetToIncoming()
+        updateCallUi()
+        if (intent.getBooleanExtra(EXTRA_ANSWER, false)) answer() else startRinging()
+    }
+
+    private fun bindIntent(intent: Intent): Boolean {
+        reminderId = intent.getLongExtra(EXTRA_ID, 0L)
+        title = intent.getStringExtra(EXTRA_TITLE) ?: "Reminder"
+        return ReminderFire.consume(this, reminderId)
+    }
+
+    private fun updateCallUi() {
+        voice = Voices.get(AppPrefs.voiceId(this))
+        val avatar = findViewById<ImageView>(R.id.callerAvatar)
+        avatar.setImageResource(Avatars.iconFor(voice.id))
+        avatar.backgroundTintList = ColorStateList.valueOf(
+            Avatars.colorFor(voice.id, Avatars.seedFor(title, reminderId))
+        )
+        findViewById<TextView>(R.id.callerName).text = "Remember"
+        findViewById<TextView>(R.id.reminderText).text = title
+    }
+
+    private fun resetToIncoming() {
+        findViewById<View>(R.id.incomingButtons).visibility = View.VISIBLE
+        findViewById<View>(R.id.afterAnswerButtons).visibility = View.GONE
+        findViewById<TextView>(R.id.statusText).text = ""
     }
 
     private fun answer() {
@@ -98,7 +128,9 @@ class CallActivity : AppCompatActivity() {
     }
 
     private fun speakNow(text: String) {
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "remember_tts")
+        val engine = tts ?: return
+        Voices.apply(engine, voice)
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "remember_tts_" + System.currentTimeMillis())
     }
 
     private fun startRinging() {
@@ -141,9 +173,13 @@ class CallActivity : AppCompatActivity() {
     }
 
     private fun cancelNotification() {
+        cancelNotificationById(reminderId)
+    }
+
+    private fun cancelNotificationById(id: Long) {
         try {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.cancel(notifyId(reminderId))
+            nm.cancel(notifyId(id))
         } catch (_: Exception) {
         }
     }
@@ -159,11 +195,17 @@ class CallActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_ID = "id"
         const val EXTRA_TITLE = "title"
-        private const val CHANNEL_ID = "reminder_calls"
+        const val EXTRA_ANSWER = "answer"
+        private const val CHANNEL_ID = "reminder_calls_v2"
 
         fun notifyId(id: Long): Int = (id % Int.MAX_VALUE).toInt()
 
+        private fun actionCode(id: Long, slot: Int): Int = (notifyId(id) % 100_000_000) * 10 + slot
+
         fun start(context: Context, id: Long, title: String) {
+            val callVoice = Voices.get(AppPrefs.voiceId(context))
+            val seed = Avatars.seedFor(title, id)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val intent = Intent(context, CallActivity::class.java).apply {
                 putExtra(EXTRA_ID, id)
                 putExtra(EXTRA_TITLE, title)
@@ -173,12 +215,25 @@ class CallActivity : AppCompatActivity() {
                         Intent.FLAG_ACTIVITY_SINGLE_TOP
                 )
             }
-            val pi = PendingIntent.getActivity(
-                context,
-                notifyId(id),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            val pi = PendingIntent.getActivity(context, notifyId(id), intent, flags)
+
+            val answerIntent = Intent(context, CallActivity::class.java).apply {
+                putExtra(EXTRA_ID, id)
+                putExtra(EXTRA_TITLE, title)
+                putExtra(EXTRA_ANSWER, true)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            val answerPi = PendingIntent.getActivity(context, actionCode(id, 1), answerIntent, flags)
+
+            val declineIntent = Intent(context, CallActionReceiver::class.java).apply {
+                action = CallActionReceiver.ACTION_DECLINE
+                putExtra(EXTRA_ID, id)
+            }
+            val declinePi = PendingIntent.getBroadcast(context, actionCode(id, 2), declineIntent, flags)
 
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL_ID) == null) {
@@ -188,18 +243,26 @@ class CallActivity : AppCompatActivity() {
                     NotificationManager.IMPORTANCE_HIGH
                 )
                 ch.description = "Incoming reminder calls"
+                ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                // The call screen plays the ringtone and the vibration.
+                ch.setSound(null, null)
+                ch.enableVibration(false)
                 nm.createNotificationChannel(ch)
             }
 
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.sym_action_call)
+                .setSmallIcon(R.drawable.ic_call)
+                .setLargeIcon(Avatars.bitmap(context, callVoice.id, seed))
                 .setContentTitle("Remember")
                 .setContentText(title)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
-                .setAutoCancel(true)
+                .setOngoing(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setFullScreenIntent(pi, true)
                 .setContentIntent(pi)
+                .addAction(0, "Decline", declinePi)
+                .addAction(0, "Answer", answerPi)
                 .build()
 
             try {
