@@ -6,6 +6,7 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,8 +19,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.MaterialColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -43,8 +47,15 @@ class MainActivity : AppCompatActivity() {
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Material You colors from the wallpaper on Android 12 and newer.
+        if (AppPrefs.dynamicColor(this)) DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        applySystemBars()
+
+        findViewById<View>(R.id.settingsButton).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
 
         titleInput = findViewById(R.id.titleInput)
         timeLabel = findViewById(R.id.timeLabel)
@@ -197,6 +208,15 @@ class MainActivity : AppCompatActivity() {
         return c.timeInMillis
     }
 
+    private fun applySystemBars() {
+        val bg = MaterialColors.getColor(window.decorView, android.R.attr.colorBackground, Color.TRANSPARENT)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = true
+        controller.isAppearanceLightNavigationBars = true
+    }
+
     private fun askPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -214,7 +234,7 @@ class MainActivity : AppCompatActivity() {
                         .setMessage("Remember needs the alarm permission to call you on time. Allow it in settings.")
                         .setPositiveButton("Open settings") { _, _ ->
                             startActivity(
-                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
+                                Intent(Settings.ACTION_REQUEST_EXACT_ALARM, Uri.parse("package:$packageName"))
                             )
                         }
                         .setNegativeButton("Later", null)
