@@ -1,5 +1,8 @@
 package com.avatar1dev.remember
 
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -25,6 +28,7 @@ import java.util.Locale
 class CallActivity : AppCompatActivity() {
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null
+    private var glowAnim: ObjectAnimator? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeak: String? = null
@@ -149,6 +153,7 @@ class CallActivity : AppCompatActivity() {
     }
 
     private fun startRinging() {
+        startPulse()
         try {
             ringtone = RingtoneManager.getRingtone(
                 applicationContext,
@@ -175,7 +180,36 @@ class CallActivity : AppCompatActivity() {
         }
     }
 
+    private fun startPulse() {
+        val glow = findViewById<View>(R.id.callerGlow) ?: return
+        glowAnim?.cancel()
+        glow.scaleX = 1f
+        glow.scaleY = 1f
+        glow.alpha = 1f
+        glowAnim = ObjectAnimator.ofPropertyValuesHolder(
+            glow,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 0.92f, 1.16f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.92f, 1.16f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 1f, 0.35f)
+        ).apply {
+            duration = 1100
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            start()
+        }
+    }
+
+    private fun stopPulse() {
+        glowAnim?.cancel()
+        glowAnim = null
+        val glow = findViewById<View>(R.id.callerGlow) ?: return
+        glow.scaleX = 1f
+        glow.scaleY = 1f
+        glow.alpha = 1f
+    }
+
     private fun stopRinging() {
+        stopPulse()
         try {
             ringtone?.stop()
         } catch (_: Exception) {
