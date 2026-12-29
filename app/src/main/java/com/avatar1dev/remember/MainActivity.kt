@@ -101,136 +101,146 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (AppPrefs.dynamicColor(this)) DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        setContentView(R.layout.activity_main)
+        try {
+            if (AppPrefs.dynamicColor(this)) DynamicColors.applyToActivityIfAvailable(this)
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            setContentView(R.layout.activity_main)
 
-        rootContainer = findViewById(R.id.rootContainer)
-        homeContainer = findViewById(R.id.homeContainer)
-        scheduleContainer = findViewById(R.id.scheduleContainer)
-        settingsContainer = findViewById(R.id.settingsContainer)
-        listView = findViewById(R.id.listView)
-        scheduleListView = findViewById(R.id.scheduleListView)
-        emptyState = findViewById(R.id.emptyState)
-        scheduleEmpty = findViewById(R.id.scheduleEmpty)
-        countLabel = findViewById(R.id.countLabel)
-        bottomNav = findViewById(R.id.bottomNav)
-        fabAdd = findViewById(R.id.fabAdd)
-        openSettingsButton = findViewById(R.id.openSettingsButton)
-        summaryCard = findViewById(R.id.summaryCard)
-        progressRing = findViewById(R.id.progressRing)
-        scheduledCount = findViewById(R.id.scheduledCount)
-        completedCount = findViewById(R.id.completedCount)
-        nextCallText = findViewById(R.id.nextCallText)
-        filterChips = findViewById(R.id.filterChips)
-        dynamicColorSwitch = findViewById(R.id.dynamicColorSwitch)
-        dynamicColorSummary = findViewById(R.id.dynamicColorSummary)
-        voiceStatus = findViewById(R.id.voiceStatus)
-        testVoiceButton = findViewById(R.id.testVoiceButton)
-        ttsSettingsButton = findViewById(R.id.ttsSettingsButton)
-        popupCard = findViewById(R.id.popupCard)
-        popupStatus = findViewById(R.id.popupStatus)
-        popupSettingsButton = findViewById(R.id.popupSettingsButton)
-        popupNote = findViewById(R.id.popupNote)
-        notifStatus = findViewById(R.id.notifStatus)
-        notifSettingsButton = findViewById(R.id.notifSettingsButton)
-        versionLabel = findViewById(R.id.versionLabel)
+            rootContainer = findViewById(R.id.rootContainer)
+            homeContainer = findViewById(R.id.homeContainer)
+            scheduleContainer = findViewById(R.id.scheduleContainer)
+            settingsContainer = findViewById(R.id.settingsContainer)
+            listView = findViewById(R.id.listView)
+            scheduleListView = findViewById(R.id.scheduleListView)
+            emptyState = findViewById(R.id.emptyState)
+            scheduleEmpty = findViewById(R.id.scheduleEmpty)
+            countLabel = findViewById(R.id.countLabel)
+            bottomNav = findViewById(R.id.bottomNav)
+            fabAdd = findViewById(R.id.fabAdd)
+            openSettingsButton = findViewById(R.id.openSettingsButton)
+            summaryCard = findViewById(R.id.summaryCard)
+            progressRing = findViewById(R.id.progressRing)
+            scheduledCount = findViewById(R.id.scheduledCount)
+            completedCount = findViewById(R.id.completedCount)
+            nextCallText = findViewById(R.id.nextCallText)
+            filterChips = findViewById(R.id.filterChips)
+            dynamicColorSwitch = findViewById(R.id.dynamicColorSwitch)
+            dynamicColorSummary = findViewById(R.id.dynamicColorSummary)
+            voiceStatus = findViewById(R.id.voiceStatus)
+            testVoiceButton = findViewById(R.id.testVoiceButton)
+            ttsSettingsButton = findViewById(R.id.ttsSettingsButton)
+            popupCard = findViewById(R.id.popupCard)
+            popupStatus = findViewById(R.id.popupStatus)
+            popupSettingsButton = findViewById(R.id.popupSettingsButton)
+            popupNote = findViewById(R.id.popupNote)
+            notifStatus = findViewById(R.id.notifStatus)
+            notifSettingsButton = findViewById(R.id.notifSettingsButton)
+            versionLabel = findViewById(R.id.versionLabel)
 
-        applySystemBars()
-        applyEdgeToEdgeInsets()
+            applySystemBars()
+            applyEdgeToEdgeInsets()
 
-        findViewById<View>(R.id.settingsButton).setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
-        openSettingsButton.setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
-
-        adapter = ReminderAdapter(
-            onEdit = { item -> showReminderSheet(item) },
-            onDelete = { item -> confirmDelete(item) },
-            onToggle = { item, checked -> toggleReminder(item, checked) },
-            onStar = { item -> starReminder(item) }
-        )
-        scheduleAdapter = ScheduleAdapter(
-            onEdit = { item -> showReminderSheet(item) },
-            onDelete = { item -> confirmDelete(item) },
-            onToggle = { item, checked -> toggleReminder(item, checked) },
-            onStar = { item -> starReminder(item) }
-        )
-        listView.layoutManager = LinearLayoutManager(this)
-        listView.adapter = adapter
-        scheduleListView.layoutManager = LinearLayoutManager(this)
-        scheduleListView.adapter = scheduleAdapter
-
-        ReminderStore.seedDefaults(this).forEach { AlarmScheduler.schedule(this, it) }
-
-        fabAdd.setOnClickListener { showReminderSheet(null) }
-
-        val canDynamic = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-        dynamicColorSwitch.isEnabled = canDynamic
-        dynamicColorSwitch.isChecked = canDynamic && AppPrefs.dynamicColor(this)
-        if (!canDynamic) {
-            dynamicColorSummary.setText(R.string.summary_dynamic_color_unavailable)
-        }
-        dynamicColorSwitch.setOnCheckedChangeListener { _, on ->
-            AppPrefs.setDynamicColor(this, on)
-            recreate()
-        }
-        testVoiceButton.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        ttsSettingsButton.setOnClickListener {
-            try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) } catch (_: Exception) {
-                try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) { }
+            findViewById<View>(R.id.settingsButton).setOnClickListener {
+                startActivity(Intent(this, SettingsActivity::class.java))
             }
-        }
-        popupSettingsButton.setOnClickListener {
-            if (android.os.Build.VERSION.SDK_INT >= 34) {
+            openSettingsButton.setOnClickListener {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            }
+
+            adapter = ReminderAdapter(
+                onEdit = { item -> showReminderSheet(item) },
+                onDelete = { item -> confirmDelete(item) },
+                onToggle = { item, checked -> toggleReminder(item, checked) },
+                onStar = { item -> starReminder(item) }
+            )
+            scheduleAdapter = ScheduleAdapter(
+                onEdit = { item -> showReminderSheet(item) },
+                onDelete = { item -> confirmDelete(item) },
+                onToggle = { item, checked -> toggleReminder(item, checked) },
+                onStar = { item -> starReminder(item) }
+            )
+            listView.layoutManager = LinearLayoutManager(this)
+            listView.adapter = adapter
+            scheduleListView.layoutManager = LinearLayoutManager(this)
+            scheduleListView.adapter = scheduleAdapter
+
+            ReminderStore.seedDefaults(this).forEach { AlarmScheduler.schedule(this, it) }
+
+            fabAdd.setOnClickListener { showReminderSheet(null) }
+
+            val canDynamic = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+            dynamicColorSwitch.isEnabled = canDynamic
+            dynamicColorSwitch.isChecked = canDynamic && AppPrefs.dynamicColor(this)
+            if (!canDynamic) {
+                dynamicColorSummary.setText(R.string.summary_dynamic_color_unavailable)
+            }
+            dynamicColorSwitch.setOnCheckedChangeListener { _, on ->
+                AppPrefs.setDynamicColor(this, on)
+                recreate()
+            }
+            testVoiceButton.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+            ttsSettingsButton.setOnClickListener {
+                try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) } catch (_: Exception) {
+                    try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) { }
+                }
+            }
+            popupSettingsButton.setOnClickListener {
+                if (android.os.Build.VERSION.SDK_INT >= 34) {
+                    try {
+                        startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                android.net.Uri.parse("package:$packageName")
+                            )
+                        )
+                    } catch (_: Exception) { }
+                }
+            }
+            notifSettingsButton.setOnClickListener {
                 try {
                     startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                            android.net.Uri.parse("package:$packageName")
-                        )
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                     )
                 } catch (_: Exception) { }
             }
-        }
-        notifSettingsButton.setOnClickListener {
-            try {
-                startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                )
-            } catch (_: Exception) { }
-        }
-        val version = try { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }
-        versionLabel.text = getString(R.string.about_version, version)
+            val version = try { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }
+            versionLabel.text = getString(R.string.about_version, version)
 
-        filterChips.setOnCheckedStateChangeListener { _, checkedIds ->
-            val id = checkedIds.firstOrNull()
-            currentFilter = when (id) {
-                R.id.chipCalls -> "calls"
-                R.id.chipAlarms -> "alarms"
-                R.id.chipToday -> "today"
-                R.id.chipUpcoming -> "upcoming"
-                R.id.chipStarred -> "starred"
-                else -> "all"
+            filterChips.setOnCheckedStateChangeListener { _, checkedIds ->
+                val id = checkedIds.firstOrNull()
+                currentFilter = when (id) {
+                    R.id.chipCalls -> "calls"
+                    R.id.chipAlarms -> "alarms"
+                    R.id.chipToday -> "today"
+                    R.id.chipUpcoming -> "upcoming"
+                    R.id.chipStarred -> "starred"
+                    else -> "all"
+                }
+                refresh(animate = false)
             }
-            refresh(animate = false)
-        }
 
-        bottomNav.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_home -> showTab(0)
-                R.id.nav_schedule -> showTab(1)
-                R.id.nav_settings -> showTab(2)
-                else -> false
+            bottomNav.setOnItemSelectedListener { item ->
+                when (item.itemId) {
+                    R.id.nav_home -> showTab(0)
+                    R.id.nav_schedule -> showTab(1)
+                    R.id.nav_settings -> showTab(2)
+                    else -> false
+                }
             }
-        }
-        showTab(0)
+            showTab(0)
 
-        maybeRequestInitialNotificationPermission()
+            maybeRequestInitialNotificationPermission()
+        } catch (t: Throwable) {
+            android.util.Log.e("RememberCrash", "MainActivity.onCreate failed", t)
+            val tv = android.widget.TextView(this).apply {
+                text = t.toString() + "\n\n" + android.util.Log.getStackTraceString(t)
+                textSize = 11f
+                setPadding(24, 24, 24, 24)
+            }
+            setContentView(tv)
+        }
     }
 
     private fun showTab(index: Int): Boolean {
@@ -245,9 +255,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        applySystemBars()
-        if (settingsContainer.visibility == View.VISIBLE) refreshCallStatus()
-        refresh(animate = false)
+        try {
+            applySystemBars()
+            if (settingsContainer.visibility == View.VISIBLE) refreshCallStatus()
+            refresh(animate = false)
+        } catch (t: Throwable) {
+            android.util.Log.e("RememberCrash", "onResume failed", t)
+            android.widget.Toast.makeText(this, t.toString(), android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showReminderSheet(item: Reminder?) {
