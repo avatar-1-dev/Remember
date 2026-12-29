@@ -59,12 +59,9 @@ class SettingsActivity : AppCompatActivity() {
             recreate()
         }
 
-        // Real caller voices: ask the phone's text-to-speech engine for its voices.
         findViewById<TextView>(R.id.voiceStatus).setText(R.string.voice_status_loading)
-        findViewById<RadioGroup>(R.id.voiceGroup).setOnCheckedChangeListener { g, checkedId ->
-            val checked = g.findViewById<MaterialRadioButton>(checkedId)
-            val name = checked?.tag as? String ?: return@setOnCheckedChangeListener
-            val voice = realVoices.firstOrNull { it.name == name } ?: return@setOnCheckedChangeListener
+        findViewById<com.google.android.material.textfield.MaterialAutoCompleteTextView>(R.id.voiceDropdown).setOnItemClickListener { _, _, position, _ ->
+            val voice = realVoices.getOrNull(position) ?: return@setOnItemClickListener
             AppPrefs.setVoice(this, voice.name, voice.isFemale)
         }
         findViewById<MaterialButton>(R.id.testVoiceButton).setOnClickListener { testVoice() }
@@ -109,9 +106,8 @@ class SettingsActivity : AppCompatActivity() {
     private fun populateVoices() {
         val engine = tts ?: return
         realVoices = Voices.available(engine, Locale.getDefault())
-        val group = findViewById<RadioGroup>(R.id.voiceGroup)
+        val dropdown = findViewById<com.google.android.material.textfield.MaterialAutoCompleteTextView>(R.id.voiceDropdown)
         val status = findViewById<TextView>(R.id.voiceStatus)
-        group.removeAllViews()
 
         if (realVoices.isEmpty()) {
             status.setText(R.string.voice_status_empty)
@@ -133,19 +129,10 @@ class SettingsActivity : AppCompatActivity() {
             AppPrefs.setVoice(this, first.name, first.isFemale)
         }
 
-        realVoices.forEach { v ->
-            val rb = MaterialRadioButton(this)
-            rb.id = View.generateViewId()
-            rb.text = v.label
-            rb.textSize = 15f
-            rb.tag = v.name
-            rb.isChecked = v.name == selected
-            val lp = RadioGroup.LayoutParams(
-                RadioGroup.LayoutParams.MATCH_PARENT,
-                RadioGroup.LayoutParams.WRAP_CONTENT
-            )
-            group.addView(rb, lp)
-        }
+        val labels = realVoices.map { it.label }.toTypedArray()
+        dropdown.setAdapter(android.widget.ArrayAdapter(this, android.R.layout.simple_list_item_1, labels))
+        val selIndex = realVoices.indexOfFirst { it.name == selected }.coerceAtLeast(0)
+        dropdown.setText(labels.getOrElse(selIndex) { "" }, false)
     }
 
     private fun openPhoneVoiceSettings() {

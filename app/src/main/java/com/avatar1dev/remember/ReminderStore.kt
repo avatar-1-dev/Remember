@@ -23,7 +23,11 @@ object ReminderStore {
                         o.getLong("id"),
                         o.getString("title"),
                         o.getLong("at"),
-                        o.optInt("repeat", Reminder.REPEAT_NONE)
+                        o.optInt("repeat", Reminder.REPEAT_NONE),
+                        o.optBoolean("enabled", true),
+                        o.optBoolean("starred", false),
+                        o.optString("category", "General").ifEmpty { "General" },
+                        o.optString("alertType", Reminder.ALERT_CALL).ifEmpty { Reminder.ALERT_CALL }
                     )
                 )
             }
@@ -41,6 +45,10 @@ object ReminderStore {
                     .put("title", r.title)
                     .put("at", r.at)
                     .put("repeat", r.repeat)
+                    .put("enabled", r.enabled)
+                    .put("starred", r.starred)
+                    .put("category", r.category)
+                    .put("alertType", r.alertType)
             )
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

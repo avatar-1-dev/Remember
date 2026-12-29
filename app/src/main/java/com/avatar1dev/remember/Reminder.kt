@@ -6,13 +6,19 @@ data class Reminder(
     val id: Long,
     val title: String,
     val at: Long,
-    val repeat: Int = REPEAT_NONE
+    val repeat: Int = REPEAT_NONE,
+    val enabled: Boolean = true,
+    val starred: Boolean = false,
+    val category: String = "General",
+    val alertType: String = ALERT_CALL
 ) {
     companion object {
         const val REPEAT_NONE = 0
         const val REPEAT_DAILY = 1
         const val REPEAT_WEEKDAYS = 2
         const val REPEAT_WEEKLY = 3
+        const val ALERT_CALL = "call"
+        const val ALERT_ALARM = "alarm"
     }
 }
 

@@ -42,7 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var listView: RecyclerView
     private lateinit var scheduleListView: RecyclerView
     private lateinit var adapter: ReminderAdapter
-    private lateinit var scheduleAdapter: ReminderAdapter
+    private lateinit var scheduleAdapter: ScheduleAdapter
     private lateinit var emptyState: View
     private lateinit var scheduleEmpty: View
     private lateinit var countLabel: TextView
@@ -54,6 +54,27 @@ class MainActivity : AppCompatActivity() {
     private lateinit var scheduleContainer: View
     private lateinit var settingsContainer: View
 
+    private lateinit var summaryCard: View
+    private lateinit var progressRing: com.google.android.material.progressindicator.CircularProgressIndicator
+    private lateinit var scheduledCount: TextView
+    private lateinit var completedCount: TextView
+    private lateinit var nextCallText: TextView
+    private lateinit var filterChips: com.google.android.material.chip.ChipGroup
+
+    private lateinit var dynamicColorSwitch: com.google.android.material.materialswitch.MaterialSwitch
+    private lateinit var dynamicColorSummary: TextView
+    private lateinit var voiceStatus: TextView
+    private lateinit var testVoiceButton: com.google.android.material.button.MaterialButton
+    private lateinit var ttsSettingsButton: com.google.android.material.button.MaterialButton
+    private lateinit var popupCard: android.view.ViewGroup
+    private lateinit var popupStatus: TextView
+    private lateinit var popupSettingsButton: com.google.android.material.button.MaterialButton
+    private lateinit var popupNote: TextView
+    private lateinit var notifStatus: TextView
+    private lateinit var notifSettingsButton: com.google.android.material.button.MaterialButton
+    private lateinit var versionLabel: TextView
+
+    private var currentFilter: String = "all"
     private var chosenAt: Long = 0L
     private var chosenRepeat: Int = Reminder.REPEAT_NONE
     private var editingId: Long? = null
@@ -97,6 +118,24 @@ class MainActivity : AppCompatActivity() {
         bottomNav = findViewById(R.id.bottomNav)
         fabAdd = findViewById(R.id.fabAdd)
         openSettingsButton = findViewById(R.id.openSettingsButton)
+        summaryCard = findViewById(R.id.summaryCard)
+        progressRing = findViewById(R.id.progressRing)
+        scheduledCount = findViewById(R.id.scheduledCount)
+        completedCount = findViewById(R.id.completedCount)
+        nextCallText = findViewById(R.id.nextCallText)
+        filterChips = findViewById(R.id.filterChips)
+        dynamicColorSwitch = findViewById(R.id.dynamicColorSwitch)
+        dynamicColorSummary = findViewById(R.id.dynamicColorSummary)
+        voiceStatus = findViewById(R.id.voiceStatus)
+        testVoiceButton = findViewById(R.id.testVoiceButton)
+        ttsSettingsButton = findViewById(R.id.ttsSettingsButton)
+        popupCard = findViewById(R.id.popupCard)
+        popupStatus = findViewById(R.id.popupStatus)
+        popupSettingsButton = findViewById(R.id.popupSettingsButton)
+        popupNote = findViewById(R.id.popupNote)
+        notifStatus = findViewById(R.id.notifStatus)
+        notifSettingsButton = findViewById(R.id.notifSettingsButton)
+        versionLabel = findViewById(R.id.versionLabel)
 
         applySystemBars()
         applyEdgeToEdgeInsets()
@@ -110,11 +149,15 @@ class MainActivity : AppCompatActivity() {
 
         adapter = ReminderAdapter(
             onEdit = { item -> showReminderSheet(item) },
-            onDelete = { item -> confirmDelete(item) }
+            onDelete = { item -> confirmDelete(item) },
+            onToggle = { item, checked -> toggleReminder(item, checked) },
+            onStar = { item -> starReminder(item) }
         )
-        scheduleAdapter = ReminderAdapter(
+        scheduleAdapter = ScheduleAdapter(
             onEdit = { item -> showReminderSheet(item) },
-            onDelete = { item -> confirmDelete(item) }
+            onDelete = { item -> confirmDelete(item) },
+            onToggle = { item, checked -> toggleReminder(item, checked) },
+            onStar = { item -> starReminder(item) }
         )
         listView.layoutManager = LinearLayoutManager(this)
         listView.adapter = adapter
@@ -124,6 +167,58 @@ class MainActivity : AppCompatActivity() {
         ReminderStore.seedDefaults(this).forEach { AlarmScheduler.schedule(this, it) }
 
         fabAdd.setOnClickListener { showReminderSheet(null) }
+
+        val canDynamic = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+        dynamicColorSwitch.isEnabled = canDynamic
+        dynamicColorSwitch.isChecked = canDynamic && AppPrefs.dynamicColor(this)
+        if (!canDynamic) {
+            dynamicColorSummary.setText(R.string.summary_dynamic_color_unavailable)
+        }
+        dynamicColorSwitch.setOnCheckedChangeListener { _, on ->
+            AppPrefs.setDynamicColor(this, on)
+            recreate()
+        }
+        testVoiceButton.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        ttsSettingsButton.setOnClickListener {
+            try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) } catch (_: Exception) {
+                try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) { }
+            }
+        }
+        popupSettingsButton.setOnClickListener {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                try {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                            android.net.Uri.parse("package:$packageName")
+                        )
+                    )
+                } catch (_: Exception) { }
+            }
+        }
+        notifSettingsButton.setOnClickListener {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                )
+            } catch (_: Exception) { }
+        }
+        val version = try { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }
+        versionLabel.text = getString(R.string.about_version, version)
+
+        filterChips.setOnCheckedStateChangeListener { _, checkedIds ->
+            val id = checkedIds.firstOrNull()
+            currentFilter = when (id) {
+                R.id.chipCalls -> "calls"
+                R.id.chipAlarms -> "alarms"
+                R.id.chipToday -> "today"
+                R.id.chipUpcoming -> "upcoming"
+                R.id.chipStarred -> "starred"
+                else -> "all"
+            }
+            refresh(animate = false)
+        }
 
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
@@ -143,6 +238,7 @@ class MainActivity : AppCompatActivity() {
         scheduleContainer.visibility = if (index == 1) View.VISIBLE else View.GONE
         settingsContainer.visibility = if (index == 2) View.VISIBLE else View.GONE
         fabAdd.visibility = if (index == 0) View.VISIBLE else View.GONE
+        if (index == 2) refreshCallStatus()
         refresh(animate = false)
         return true
     }
@@ -150,6 +246,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applySystemBars()
+        if (settingsContainer.visibility == View.VISIBLE) refreshCallStatus()
         refresh(animate = false)
     }
 
@@ -311,14 +408,52 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun toggleReminder(item: Reminder, checked: Boolean) {
+        val old = ReminderStore.find(this, item.id) ?: return
+        val updated = old.copy(enabled = checked)
+        ReminderStore.update(this, updated)
+        if (checked) AlarmScheduler.schedule(this, updated) else AlarmScheduler.cancel(this, updated.id)
+        refresh(animate = true)
+    }
+
+    private fun starReminder(item: Reminder) {
+        val old = ReminderStore.find(this, item.id) ?: return
+        ReminderStore.update(this, old.copy(starred = !old.starred))
+        refresh(animate = true)
+    }
+
     private fun refresh(animate: Boolean) {
-        val list = ReminderStore.load(this).sortedBy { it.at }
-        adapter.submit(list)
-        scheduleAdapter.submit(list)
-        emptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-        scheduleEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-        countLabel.text = if (list.isEmpty()) "" else getString(R.string.count_set, list.size)
-        countLabel.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
+        val all = ReminderStore.load(this).sortedBy { it.at }
+        val now = System.currentTimeMillis()
+        val todayStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val todayEnd = todayStart + 24 * 60 * 60 * 1000L
+        val filtered = all.filter { r ->
+            when (currentFilter) {
+                "calls" -> r.alertType == Reminder.ALERT_CALL
+                "alarms" -> r.alertType == Reminder.ALERT_ALARM
+                "today" -> r.at in todayStart..todayEnd
+                "upcoming" -> r.at >= now
+                "starred" -> r.starred
+                else -> true
+            }
+        }
+        adapter.submit(filtered)
+        scheduleAdapter.submit(all)
+        emptyState.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        scheduleEmpty.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
+        countLabel.text = if (all.isEmpty()) "" else getString(R.string.count_set, all.size)
+        countLabel.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+
+        val scheduled = all.count { it.enabled && it.at >= now }
+        val completed = all.count { it.at < now }
+        scheduledCount.text = "$scheduled scheduled"
+        completedCount.text = "$completed completed"
+        val total = all.size.coerceAtLeast(1)
+        progressRing.progress = (completed * 100 / total).coerceIn(0, 100)
+        val next = all.firstOrNull { it.enabled && it.at >= now }
+        nextCallText.text = if (next != null) "Next call: ${next.title} at ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(next.at))}" else "Next call: none"
     }
 
     private fun nextMinute(): Long {
@@ -334,6 +469,27 @@ class MainActivity : AppCompatActivity() {
         Reminder.REPEAT_WEEKDAYS -> getString(R.string.repeat_weekdays_short)
         Reminder.REPEAT_WEEKLY -> getString(R.string.repeat_weekly_short)
         else -> getString(R.string.repeat_once)
+    }
+
+    private fun refreshCallStatus() {
+        val newPopupOk: Boolean
+        val newPopupVisible: Boolean
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            newPopupOk = nm?.canUseFullScreenIntent() == true
+            newPopupVisible = !newPopupOk
+        } else {
+            newPopupOk = true
+            newPopupVisible = false
+        }
+        val granted = android.os.Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.POST_NOTIFICATIONS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        popupStatus.text = if (newPopupOk) getString(R.string.status_on) else getString(R.string.status_off)
+        popupSettingsButton.visibility = if (newPopupVisible) View.VISIBLE else View.GONE
+        popupNote.text = if (newPopupOk) getString(R.string.popup_note_on) else getString(R.string.popup_note_off)
+        notifStatus.text = if (granted) getString(R.string.status_on) else getString(R.string.status_off)
+        notifSettingsButton.visibility = if (granted) View.GONE else View.VISIBLE
     }
 
     private fun applySystemBars() {

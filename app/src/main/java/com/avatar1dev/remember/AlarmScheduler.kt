@@ -8,6 +8,10 @@ import android.os.Build
 
 object AlarmScheduler {
     fun schedule(context: Context, r: Reminder) {
+        if (!r.enabled) {
+            cancel(context, r.id)
+            return
+        }
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pi = pendingIntent(context, r.id, r.title)
         val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

@@ -6,9 +6,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.materialswitch.MaterialSwitch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -16,7 +18,9 @@ import java.util.Locale
 
 class ReminderAdapter(
     private val onEdit: (Reminder) -> Unit,
-    private val onDelete: (Reminder) -> Unit
+    private val onDelete: (Reminder) -> Unit,
+    private val onToggle: (Reminder, Boolean) -> Unit,
+    private val onStar: (Reminder) -> Unit
 ) : RecyclerView.Adapter<ReminderAdapter.Holder>() {
 
     private val items = mutableListOf<Reminder>()
@@ -50,20 +54,39 @@ class ReminderAdapter(
         val item = items[position]
         val context = holder.itemView.context
         val date = Date(item.at)
-        val time = timeFmt.format(date) + " " + periodFmt.format(date)
         holder.timeText.text = timeFmt.format(date)
         holder.periodText.text = periodFmt.format(date)
         holder.titleText.text = item.title
-        var detail = dayLabel(context, item.at) + " · " + time
-        val repeatText = repeatShortLabel(context, item.repeat)
-        if (repeatText.isNotEmpty()) {
-            detail += " · $repeatText"
-            holder.repeatIcon.visibility = View.VISIBLE
-        } else {
-            holder.repeatIcon.visibility = View.GONE
-        }
-        holder.dateText.text = detail
+        holder.titleText.alpha = if (item.enabled) 1f else 0.5f
+
+        holder.badgePhoneIcon.visibility = if (item.alertType == Reminder.ALERT_CALL) View.VISIBLE else View.GONE
+        holder.subLabel.visibility = if (position == 0 && item.enabled && item.alertType == Reminder.ALERT_CALL) View.VISIBLE else View.GONE
+
+        holder.chipSchedule.text = repeatShortLabel(context, item.repeat).ifEmpty { "Once" }
+        holder.chipCategory.text = item.category.ifEmpty { "General" }
+        holder.chipAlert.text = if (item.alertType == Reminder.ALERT_CALL) "Call" else "Alarm"
+        holder.chipDate.text = dayLabel(context, item.at)
+
+        holder.toggleSwitch.setOnCheckedChangeListener(null)
+        holder.toggleSwitch.isChecked = item.enabled
+        holder.toggleSwitch.setOnCheckedChangeListener { _, checked -> onToggle(item, checked) }
+
         holder.deleteButton.setOnClickListener { onDelete(item) }
+        holder.overflowButton.setOnClickListener { v ->
+            val popup = PopupMenu(context, v)
+            popup.menu.add(0, 1, 0, context.getString(R.string.form_edit_reminder))
+            popup.menu.add(0, 2, 1, if (item.starred) "Unstar" else "Star")
+            popup.menu.add(0, 3, 2, context.getString(R.string.action_delete))
+            popup.setOnMenuItemClickListener { mi ->
+                when (mi.itemId) {
+                    1 -> { onEdit(item); true }
+                    2 -> { onStar(item); true }
+                    3 -> { onDelete(item); true }
+                    else -> false
+                }
+            }
+            popup.show()
+        }
         holder.itemView.setOnClickListener { onEdit(item) }
     }
 
@@ -91,8 +114,14 @@ class ReminderAdapter(
         val timeText: TextView = view.findViewById(R.id.timeText)
         val periodText: TextView = view.findViewById(R.id.periodText)
         val titleText: TextView = view.findViewById(R.id.titleText)
-        val repeatIcon: ImageView = view.findViewById(R.id.repeatIcon)
-        val dateText: TextView = view.findViewById(R.id.dateText)
+        val subLabel: TextView = view.findViewById(R.id.subLabel)
+        val badgePhoneIcon: ImageView = view.findViewById(R.id.badgePhoneIcon)
+        val chipSchedule: TextView = view.findViewById(R.id.chipSchedule)
+        val chipCategory: TextView = view.findViewById(R.id.chipCategory)
+        val chipAlert: TextView = view.findViewById(R.id.chipAlert)
+        val chipDate: TextView = view.findViewById(R.id.chipDate)
+        val toggleSwitch: MaterialSwitch = view.findViewById(R.id.toggleSwitch)
+        val overflowButton: ImageButton = view.findViewById(R.id.overflowButton)
         val deleteButton: ImageButton = view.findViewById(R.id.deleteButton)
     }
 }
