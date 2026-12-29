@@ -10,6 +10,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
@@ -19,16 +20,22 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
 import android.view.View
+import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import java.util.Locale
 
 class CallActivity : AppCompatActivity() {
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null
     private var glowAnim: ObjectAnimator? = null
+    private var outerGlowAnim: ObjectAnimator? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeak: String? = null
@@ -39,7 +46,9 @@ class CallActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyEdgeToEdgeFullscreen()
         setContentView(R.layout.activity_call)
+        applyContentInsets()
 
         // The reminder has fired. Move a repeating reminder to its next time,
         // or remove a one-time reminder. If it was already handled, close.
@@ -92,7 +101,7 @@ class CallActivity : AppCompatActivity() {
             finish()
         }
 
-        if (intent.getBooleanExtra(EXTRA_ANSWER, false)) answer() else startRinging()
+        if (intent.getBooleanExtra(EXTRA_ANSWER, false)) answer(animate = false) else startRinging()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -103,15 +112,51 @@ class CallActivity : AppCompatActivity() {
         stopRinging()
         tts?.stop()
         reminderId = newId
-        title = intent.getStringExtra(EXTRA_TITLE) ?: "Reminder"
+        title = intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.default_reminder_title)
         resetToIncoming()
         updateCallUi()
-        if (intent.getBooleanExtra(EXTRA_ANSWER, false)) answer() else startRinging()
+        if (intent.getBooleanExtra(EXTRA_ANSWER, false)) answer(animate = false) else startRinging()
+    }
+
+    private fun applyEdgeToEdgeFullscreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+    }
+
+    private fun applyContentInsets() {
+        val content = findViewById<View>(R.id.callContent)
+        val baseStart = content.paddingStart
+        val baseTop = content.paddingTop
+        val baseEnd = content.paddingEnd
+        val baseBottom = content.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            content.setPaddingRelative(
+                baseStart + bars.left,
+                baseTop + bars.top,
+                baseEnd + bars.right,
+                baseBottom + bars.bottom
+            )
+            insets
+        }
     }
 
     private fun bindIntent(intent: Intent): Boolean {
         reminderId = intent.getLongExtra(EXTRA_ID, 0L)
-        title = intent.getStringExtra(EXTRA_TITLE) ?: "Reminder"
+        title = intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.default_reminder_title)
         return ReminderFire.consume(this, reminderId)
     }
 
@@ -123,22 +168,55 @@ class CallActivity : AppCompatActivity() {
         avatar.backgroundTintList = ColorStateList.valueOf(
             Avatars.colorFor(voiceFemale, Avatars.seedFor(title, reminderId))
         )
-        findViewById<TextView>(R.id.callerName).text = "Remember"
+        findViewById<TextView>(R.id.callerName).setText(R.string.app_name)
         findViewById<TextView>(R.id.reminderText).text = title
     }
 
     private fun resetToIncoming() {
-        findViewById<View>(R.id.incomingButtons).visibility = View.VISIBLE
-        findViewById<View>(R.id.afterAnswerButtons).visibility = View.GONE
+        val incoming = findViewById<View>(R.id.incomingButtons)
+        val after = findViewById<View>(R.id.afterAnswerButtons)
+        incoming.animate().cancel()
+        after.animate().cancel()
+        incoming.alpha = 1f
+        incoming.translationY = 0f
+        incoming.visibility = View.VISIBLE
+        after.visibility = View.GONE
         findViewById<TextView>(R.id.statusText).text = ""
     }
 
-    private fun answer() {
+    private fun answer(animate: Boolean = true) {
         cancelNotification()
         stopRinging()
-        findViewById<View>(R.id.incomingButtons).visibility = View.GONE
-        findViewById<View>(R.id.afterAnswerButtons).visibility = View.VISIBLE
-        findViewById<TextView>(R.id.statusText).text = "Speaking your reminder..."
+        val incoming = findViewById<View>(R.id.incomingButtons)
+        val after = findViewById<View>(R.id.afterAnswerButtons)
+        val statusText = findViewById<TextView>(R.id.statusText)
+        statusText.setText(R.string.call_status_speaking)
+
+        if (animate && ValueAnimator.areAnimatorsEnabled() && incoming.visibility == View.VISIBLE) {
+            incoming.animate()
+                .alpha(0f)
+                .translationY(12f)
+                .setDuration(160L)
+                .withEndAction {
+                    incoming.visibility = View.GONE
+                    incoming.alpha = 1f
+                    incoming.translationY = 0f
+                    after.alpha = 0f
+                    after.translationY = 14f
+                    after.visibility = View.VISIBLE
+                    after.animate()
+                        .alpha(1f)
+                        .translationY(0f)
+                        .setDuration(220L)
+                        .start()
+                }
+                .start()
+        } else {
+            incoming.visibility = View.GONE
+            after.alpha = 1f
+            after.translationY = 0f
+            after.visibility = View.VISIBLE
+        }
         speak(title)
     }
 
@@ -181,31 +259,63 @@ class CallActivity : AppCompatActivity() {
     }
 
     private fun startPulse() {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
         val glow = findViewById<View>(R.id.callerGlow) ?: return
+        val outer = findViewById<View>(R.id.callerGlowOuter)
         glowAnim?.cancel()
-        glow.scaleX = 1f
-        glow.scaleY = 1f
-        glow.alpha = 1f
+        outerGlowAnim?.cancel()
+
+        glow.scaleX = 0.94f
+        glow.scaleY = 0.94f
+        glow.alpha = 0.95f
         glowAnim = ObjectAnimator.ofPropertyValuesHolder(
             glow,
-            PropertyValuesHolder.ofFloat(View.SCALE_X, 0.92f, 1.16f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.92f, 1.16f),
-            PropertyValuesHolder.ofFloat(View.ALPHA, 1f, 0.35f)
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 0.94f, 1.16f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.94f, 1.16f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 0.95f, 0.3f)
         ).apply {
-            duration = 1100
+            duration = 1150L
+            interpolator = AccelerateDecelerateInterpolator()
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
             start()
+        }
+
+        if (outer != null) {
+            outer.scaleX = 0.9f
+            outer.scaleY = 0.9f
+            outer.alpha = 0.65f
+            outerGlowAnim = ObjectAnimator.ofPropertyValuesHolder(
+                outer,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, 0.9f, 1.32f),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.9f, 1.32f),
+                PropertyValuesHolder.ofFloat(View.ALPHA, 0.65f, 0f)
+            ).apply {
+                duration = 1600L
+                startDelay = 250L
+                interpolator = AccelerateDecelerateInterpolator()
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.RESTART
+                start()
+            }
         }
     }
 
     private fun stopPulse() {
         glowAnim?.cancel()
         glowAnim = null
-        val glow = findViewById<View>(R.id.callerGlow) ?: return
-        glow.scaleX = 1f
-        glow.scaleY = 1f
-        glow.alpha = 1f
+        outerGlowAnim?.cancel()
+        outerGlowAnim = null
+        findViewById<View>(R.id.callerGlow)?.apply {
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 0.8f
+        }
+        findViewById<View>(R.id.callerGlowOuter)?.apply {
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 0.45f
+        }
     }
 
     private fun stopRinging() {
@@ -288,10 +398,10 @@ class CallActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val ch = NotificationChannel(
                     CHANNEL_ID,
-                    "Reminder calls",
+                    context.getString(R.string.channel_calls_name),
                     NotificationManager.IMPORTANCE_HIGH
                 )
-                ch.description = "Incoming reminder calls"
+                ch.description = context.getString(R.string.channel_calls_description)
                 ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 // The call screen plays the ringtone and the vibration.
                 ch.setSound(null, null)
@@ -299,20 +409,27 @@ class CallActivity : AppCompatActivity() {
                 nm.createNotificationChannel(ch)
             }
 
-            val notif = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_call)
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_reminder_call)
                 .setLargeIcon(Avatars.bitmap(context, female, seed))
-                .setContentTitle("Remember")
+                .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(title)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setOngoing(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setFullScreenIntent(pi, true)
                 .setContentIntent(pi)
-                .addAction(0, "Decline", declinePi)
-                .addAction(0, "Answer", answerPi)
-                .build()
+                .addAction(0, context.getString(R.string.action_decline), declinePi)
+                .addAction(0, context.getString(R.string.action_answer), answerPi)
+
+            // Guard full-screen intent on Android 14+ when user has not granted it.
+            val canFullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                nm.canUseFullScreenIntent()
+            if (canFullScreen) {
+                builder.setFullScreenIntent(pi, true)
+            }
+
+            val notif = builder.build()
 
             try {
                 nm.notify(notifyId(id), notif)

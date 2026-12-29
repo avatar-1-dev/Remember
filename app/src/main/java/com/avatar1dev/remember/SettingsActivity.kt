@@ -1,6 +1,7 @@
 package com.avatar1dev.remember
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,15 +13,19 @@ import android.os.Bundle
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.View
+import android.view.ViewGroup
 import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.transition.AutoTransition
+import androidx.transition.TransitionManager
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.DynamicColors
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.radiobutton.MaterialRadioButton
 import java.util.Locale
@@ -34,8 +39,10 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         if (AppPrefs.dynamicColor(this)) DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_settings)
         applySystemBars()
+        applyEdgeToEdgeInsets()
 
         findViewById<MaterialToolbar>(R.id.toolbar).setNavigationOnClickListener { finish() }
 
@@ -45,7 +52,7 @@ class SettingsActivity : AppCompatActivity() {
         dynamicSwitch.isEnabled = canDynamic
         dynamicSwitch.isChecked = canDynamic && AppPrefs.dynamicColor(this)
         if (!canDynamic) {
-            dynamicSummary.text = "Needs Android 12 or newer. Shows the violet theme."
+            dynamicSummary.setText(R.string.summary_dynamic_color_unavailable)
         }
         dynamicSwitch.setOnCheckedChangeListener { _, on ->
             AppPrefs.setDynamicColor(this, on)
@@ -53,7 +60,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         // Real caller voices: ask the phone's text-to-speech engine for its voices.
-        findViewById<TextView>(R.id.voiceStatus).text = "Looking for voices on this phone..."
+        findViewById<TextView>(R.id.voiceStatus).setText(R.string.voice_status_loading)
         findViewById<RadioGroup>(R.id.voiceGroup).setOnCheckedChangeListener { g, checkedId ->
             val checked = g.findViewById<MaterialRadioButton>(checkedId)
             val name = checked?.tag as? String ?: return@setOnCheckedChangeListener
@@ -75,8 +82,7 @@ class SettingsActivity : AppCompatActivity() {
                 }
             } else {
                 runOnUiThread {
-                    findViewById<TextView>(R.id.voiceStatus).text =
-                        "The text-to-speech engine did not start. Open phone voice settings to install one."
+                    findViewById<TextView>(R.id.voiceStatus).setText(R.string.voice_status_engine_failed)
                 }
             }
         }
@@ -93,11 +99,11 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         val version = try {
-            packageManager.getPackageInfo(packageName, 0).versionName
+            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         } catch (_: Exception) {
             ""
         }
-        findViewById<TextView>(R.id.versionLabel).text = "Remember $version"
+        findViewById<TextView>(R.id.versionLabel).text = getString(R.string.about_version, version)
     }
 
     private fun populateVoices() {
@@ -108,18 +114,16 @@ class SettingsActivity : AppCompatActivity() {
         group.removeAllViews()
 
         if (realVoices.isEmpty()) {
-            status.text =
-                "No real voices found for this language. Open phone voice settings and install a text-to-speech engine or voice data."
+            status.setText(R.string.voice_status_empty)
             return
         }
 
         val males = realVoices.count { it.gender == "Male" }
         val females = realVoices.count { it.gender == "Female" }
         status.text = if (males + females > 0) {
-            "Found " + realVoices.size + " real voices on this phone: " +
-                males + " male, " + females + " female. They come from the phone's text-to-speech engine."
+            getString(R.string.voice_status_count_gender, realVoices.size, males, females)
         } else {
-            "Found " + realVoices.size + " real voices on this phone."
+            getString(R.string.voice_status_count, realVoices.size)
         }
 
         var selected = AppPrefs.voiceName(this)
@@ -157,27 +161,25 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applySystemBars()
         refreshCallStatus()
     }
 
     private fun refreshCallStatus() {
+        val popupCard = findViewById<ViewGroup>(R.id.popupCard)
         val popupStatus = findViewById<TextView>(R.id.popupStatus)
         val popupButton = findViewById<MaterialButton>(R.id.popupSettingsButton)
         val popupNote = findViewById<TextView>(R.id.popupNote)
+
+        val newPopupVisible: Boolean
+        val newPopupOk: Boolean
         if (Build.VERSION.SDK_INT >= 34) {
             val nm = getSystemService(NotificationManager::class.java)
-            val ok = nm?.canUseFullScreenIntent() == true
-            popupStatus.text = if (ok) "On" else "Off"
-            popupButton.visibility = if (ok) View.GONE else View.VISIBLE
-            popupNote.text = if (ok) {
-                "Calls can pop up over other apps and the lock screen."
-            } else {
-                "Without this, a call shows only as a banner at the top."
-            }
+            newPopupOk = nm?.canUseFullScreenIntent() == true
+            newPopupVisible = !newPopupOk
         } else {
-            popupStatus.text = "On"
-            popupButton.visibility = View.GONE
-            popupNote.text = "Calls can pop over other apps and the lock screen."
+            newPopupOk = true
+            newPopupVisible = false
         }
 
         val notifStatus = findViewById<TextView>(R.id.notifStatus)
@@ -185,7 +187,19 @@ class SettingsActivity : AppCompatActivity() {
         val granted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
             this, Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
-        notifStatus.text = if (granted) "On" else "Off"
+
+        val visibilityChanged =
+            (popupButton.visibility == View.VISIBLE) != newPopupVisible ||
+                (notifButton.visibility == View.VISIBLE) != !granted
+        if (visibilityChanged && ValueAnimator.areAnimatorsEnabled()) {
+            TransitionManager.beginDelayedTransition(popupCard, AutoTransition().apply { duration = 180L })
+        }
+
+        popupStatus.setText(if (newPopupOk) R.string.status_on else R.string.status_off)
+        popupButton.visibility = if (newPopupVisible) View.VISIBLE else View.GONE
+        popupNote.setText(if (newPopupOk) R.string.popup_note_on else R.string.popup_note_off)
+
+        notifStatus.setText(if (granted) R.string.status_on else R.string.status_off)
         notifButton.visibility = if (granted) View.GONE else View.VISIBLE
     }
 
@@ -204,18 +218,19 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun testVoice() {
+        val sample = getString(R.string.voice_test_sample)
         if (tts == null) {
             tts = TextToSpeech(this) { status ->
                 if (status == TextToSpeech.SUCCESS) {
                     ttsReady = true
                     runOnUiThread {
                         populateVoices()
-                        runTestVoice(SAMPLE)
+                        runTestVoice(sample)
                     }
                 }
             }
         }
-        if (ttsReady && realVoices.isNotEmpty()) runTestVoice(SAMPLE) else pendingSample = SAMPLE
+        if (ttsReady && realVoices.isNotEmpty()) runTestVoice(sample) else pendingSample = sample
     }
 
     private fun runTestVoice(text: String) {
@@ -227,13 +242,35 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun applySystemBars() {
-        val bg = MaterialColors.getColor(window.decorView, android.R.attr.colorBackground, Color.TRANSPARENT)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = !night
         controller.isAppearanceLightNavigationBars = !night
+    }
+
+    private fun applyEdgeToEdgeInsets() {
+        val toolbar = findViewById<View>(R.id.toolbar)
+        val scrollContent = findViewById<View>(R.id.scrollContent)
+        val baseContentStart = scrollContent.paddingStart
+        val baseContentTop = scrollContent.paddingTop
+        val baseContentEnd = scrollContent.paddingEnd
+        val baseContentBottom = scrollContent.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer)) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            toolbar.setPaddingRelative(bars.left, bars.top, bars.right, 0)
+            scrollContent.setPaddingRelative(
+                baseContentStart + bars.left,
+                baseContentTop,
+                baseContentEnd + bars.right,
+                baseContentBottom + bars.bottom
+            )
+            insets
+        }
     }
 
     override fun onDestroy() {
@@ -241,9 +278,5 @@ class SettingsActivity : AppCompatActivity() {
         tts?.shutdown()
         tts = null
         super.onDestroy()
-    }
-
-    companion object {
-        private const val SAMPLE = "Hi. This is your reminder."
     }
 }

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.9"
+        android:scaleY="0.9">
+
+        <!-- Bell silhouette with negative-space phone handset cutout -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54,29.5 C52.1,29.5 50.6,31.0 50.6,32.9 L50.6,34.1 C42.9,35.7 37.8,42.3 37.8,50.5 L37.8,59.4 L34.3,63.3 C33.0,64.8 34.0,67.2 36.0,67.2 L72.0,67.2 C74.0,67.2 75.0,64.8 73.7,63.3 L70.2,59.4 L70.2,50.5 C70.2,42.3 65.1,35.7 57.4,34.1 L57.4,32.9 C57.4,31.0 55.9,29.5 54,29.5 Z M48.3,50.8 C49.9,53.8 52.3,56.2 55.3,57.8 L57.5,55.6 C57.8,55.3 58.2,55.2 58.6,55.3 C59.8,55.7 61.1,55.9 62.4,55.9 C63.0,55.9 63.5,56.4 63.5,57.0 L63.5,60.5 C63.5,61.1 63.0,61.6 62.4,61.6 C52.5,61.6 44.5,53.6 44.5,43.7 C44.5,43.1 45.0,42.6 45.6,42.6 L49.1,42.6 C49.7,42.6 50.2,43.1 50.2,43.7 C50.2,45.0 50.4,46.3 50.8,47.5 C50.9,47.9 50.8,48.3 50.5,48.6 L48.3,50.8 Z" />
+
+        <!-- Bell clapper -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M49.2,70.2 C49.2,73.1 51.3,75.4 54,75.4 C56.7,75.4 58.8,73.1 58.8,70.2 Z" />
+
+        <!-- Left ringing arcs -->
+        <path
+            android:pathData="M33.2,40.8 A23.5,23.5 0 0 0 29.9,50.6"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.9" />
+        <path
+            android:pathData="M29.1,36.8 A29.5,29.5 0 0 0 24.4,50.4"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.7" />
+
+        <!-- Right ringing arcs -->
+        <path
+            android:pathData="M74.8,40.8 A23.5,23.5 0 0 1 78.1,50.6"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.9" />
+        <path
+            android:pathData="M78.9,36.8 A29.5,29.5 0 0 1 83.6,50.4"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.7" />
+    </group>
+</vector>

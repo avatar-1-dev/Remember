@@ -16,51 +16,61 @@
         <item name="colorSurfaceVariant">@color/surface_muted</item>
         <item name="colorOnSurfaceVariant">@color/text_muted</item>
         <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/outline</item>
         <item name="colorError">@color/call_red</item>
-        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
 
-    <!-- Incoming call screen: takes the whole screen. -->
-    <style name="Theme.Remember.Call" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- Incoming call screen: fullscreen edge-to-edge over the violet gradient. -->
+    <style name="Theme.Remember.Call" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/brand_primary</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
         <item name="android:windowBackground">@drawable/bg_call</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowCloseOnTouchOutside">false</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <!-- Soft rounded card used on every screen. -->
+    <!-- Soft rounded Material 3 card used across screens. -->
     <style name="RememberCard" parent="Widget.Material3.CardView.Elevated">
         <item name="cardBackgroundColor">?attr/colorSurface</item>
-        <item name="cardCornerRadius">28dp</item>
+        <item name="cardCornerRadius">26dp</item>
         <item name="cardElevation">1dp</item>
-        <item name="strokeColor">?attr/colorOutline</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
         <item name="strokeWidth">1dp</item>
     </style>
 
     <!-- Small uppercase label at the top of a card or section. -->
     <style name="RememberSectionLabel">
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelMedium</item>
         <item name="android:textColor">?attr/colorPrimary</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">11.5sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.1</item>
+        <item name="android:letterSpacing">0.11</item>
     </style>
 
     <style name="RememberRowTitle">
+        <item name="android:textAppearance">@style/TextAppearance.Material3.TitleMedium</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">15.5sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
     <style name="RememberRowSubtitle">
+        <item name="android:textAppearance">@style/TextAppearance.Material3.BodySmall</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="android:textSize">13sp</item>
+        <item name="android:lineSpacingExtra">2dp</item>
     </style>
 </resources>

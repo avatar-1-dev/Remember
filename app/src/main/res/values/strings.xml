@@ -1,4 +1,83 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Remember</string>
+
+    <!-- Main screen -->
+    <string name="tagline">Your reminders call you.</string>
+    <string name="cd_settings">Settings</string>
+    <string name="form_new_reminder">New reminder</string>
+    <string name="form_edit_reminder">Edit reminder</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="hint_reminder_title">What should I remember?</string>
+    <string name="label_reminder_time">Reminder time</string>
+    <string name="label_repeat">Repeat</string>
+    <string name="repeat_once">Once</string>
+    <string name="repeat_daily">Every day</string>
+    <string name="repeat_weekdays">Weekdays (Mon–Fri)</string>
+    <string name="repeat_weekly">Every week</string>
+    <string name="repeat_daily_short">Daily</string>
+    <string name="repeat_weekdays_short">Weekdays</string>
+    <string name="repeat_weekly_short">Weekly</string>
+    <string name="action_add_reminder">Add reminder</string>
+    <string name="action_save_changes">Save changes</string>
+    <string name="section_upcoming">Upcoming</string>
+    <string name="count_set">%1$d set</string>
+    <string name="empty_title">No reminders yet</string>
+    <string name="empty_subtitle">Add one above. It will call you at the time.</string>
+    <string name="cd_delete_reminder">Delete reminder</string>
+    <string name="day_today">Today</string>
+    <string name="day_tomorrow">Tomorrow</string>
+    <string name="day_yesterday">Yesterday</string>
+
+    <!-- Dialogs, toasts, permission prompts -->
+    <string name="msg_type_reminder_first">Type a reminder first</string>
+    <string name="msg_reminder_saved">Reminder saved</string>
+    <string name="msg_reminder_set">Reminder set</string>
+    <string name="msg_reminder_saved_no_notif">Reminder saved. Allow notifications so calls can appear.</string>
+    <string name="msg_notif_needed_snackbar">Notifications are off. Calls may not show on time.</string>
+    <string name="notif_rationale_title">Allow notifications</string>
+    <string name="notif_rationale_message">Remember uses notifications to ring and show your incoming reminder call on time.</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_save_anyway">Save anyway</string>
+    <string name="action_open_settings">Settings</string>
+    <string name="dialog_delete_title">Delete reminder?</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- Settings screen -->
+    <string name="title_settings">Settings</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="label_dynamic_color">Material You colors</string>
+    <string name="summary_dynamic_color">Use colors from your wallpaper.</string>
+    <string name="summary_dynamic_color_unavailable">Needs Android 12 or newer. Shows the violet theme.</string>
+    <string name="section_caller_voice">Caller voice</string>
+    <string name="summary_caller_voice">Pick the real voice that speaks your reminders. The voices come from your phone\'s text-to-speech engine.</string>
+    <string name="voice_status_loading">Looking for voices on this phone…</string>
+    <string name="voice_status_engine_failed">The text-to-speech engine did not start. Open phone voice settings to install one.</string>
+    <string name="voice_status_empty">No real voices found for this language. Open phone voice settings and install a text-to-speech engine or voice data.</string>
+    <string name="voice_status_count_gender">Found %1$d real voices on this phone: %2$d male, %3$d female. They come from the phone\'s text-to-speech engine.</string>
+    <string name="voice_status_count">Found %1$d real voices on this phone.</string>
+    <string name="action_test_voice">Test voice</string>
+    <string name="action_phone_voice_settings">Phone voice settings</string>
+    <string name="section_call_popup">Call popup</string>
+    <string name="label_popup_permission">Show over other apps and lock screen</string>
+    <string name="status_on">On</string>
+    <string name="status_off">Off</string>
+    <string name="popup_note_on">Calls can pop up over other apps and the lock screen.</string>
+    <string name="popup_note_off">Without this, a call shows only as a banner at the top.</string>
+    <string name="label_notifications">Notifications</string>
+    <string name="section_about">About</string>
+    <string name="about_description">Reminders call you at the right time. Tap any reminder to edit it.</string>
+    <string name="about_version">Remember %1$s</string>
+    <string name="voice_test_sample">Hi. This is your reminder.</string>
+
+    <!-- Call screen & notifications -->
+    <string name="call_subtitle">Incoming reminder call</string>
+    <string name="action_decline">Decline</string>
+    <string name="action_answer">Answer</string>
+    <string name="action_done">Done</string>
+    <string name="action_snooze_10">Snooze 10 min</string>
+    <string name="call_status_speaking">Speaking your reminder…</string>
+    <string name="channel_calls_name">Reminder calls</string>
+    <string name="channel_calls_description">Incoming reminder calls</string>
+    <string name="default_reminder_title">Reminder</string>
 </resources>
