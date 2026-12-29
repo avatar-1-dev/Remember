@@ -1,1 +1,20 @@
-PASTE_COLORS_NIGHT
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_primary">#F08A78</color>
+    <color name="brand_primary_dark">#B85243</color>
+    <color name="brand_primary_container">#4A2A24</color>
+    <color name="brand_on_primary_container">#FFDAD4</color>
+    <color name="brand_secondary">#E8A090</color>
+    <color name="bg">#1C1714</color>
+    <color name="surface">#26201C</color>
+    <color name="surface_muted">#332B26</color>
+    <color name="on_surface">#F0EAE4</color>
+    <color name="text_muted">#B5AAA2</color>
+    <color name="outline">#3D342F</color>
+    <color name="call_bg_top">#0F0C0A</color>
+    <color name="call_bg_mid">#3A1F18</color>
+    <color name="call_bg_bottom">#A84E3F</color>
+    <color name="call_red">#FF6B6B</color>
+    <color name="call_green">#6FD06F</color>
+    <color name="star">#F0B860</color>
+</resources>

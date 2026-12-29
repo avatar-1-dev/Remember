@@ -1,1 +1,20 @@
-PASTE_COLORS
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_primary">#D96B5C</color>
+    <color name="brand_primary_dark">#B85243</color>
+    <color name="brand_primary_container">#FDECEA</color>
+    <color name="brand_on_primary_container">#7A2E24</color>
+    <color name="brand_secondary">#C97A6B</color>
+    <color name="bg">#F5F0EB</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_muted">#F2EAE4</color>
+    <color name="on_surface">#2B221E</color>
+    <color name="text_muted">#7A6F68</color>
+    <color name="outline">#E8DDD6</color>
+    <color name="call_bg_top">#1C1714</color>
+    <color name="call_bg_mid">#4A241C</color>
+    <color name="call_bg_bottom">#D96B5C</color>
+    <color name="call_red">#E85A5A</color>
+    <color name="call_green">#5CB85C</color>
+    <color name="star">#E0A040</color>
+</resources>
