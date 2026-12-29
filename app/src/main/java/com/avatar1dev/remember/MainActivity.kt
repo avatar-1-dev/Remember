@@ -466,6 +466,8 @@ class MainActivity : AppCompatActivity() {
         scheduledCount.text = "$scheduled scheduled"
         completedCount.text = "$completed completed"
         val total = all.size.coerceAtLeast(1)
+        progressRing.max = 100
+        progressRing.isIndeterminate = false
         progressRing.progress = (completed * 100 / total).coerceIn(0, 100)
         val next = all.firstOrNull { it.enabled && it.at >= now }
         nextCallText.text = if (next != null) "Next call: ${next.title} at ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(next.at))}" else "Next call: none"
