@@ -2,7 +2,12 @@
 <resources>
     <string name="app_name">Remember</string>
 
-    <!-- Main screen -->
+    <string name="tab_home">Home</string>
+    <string name="tab_schedule">Schedule</string>
+    <string name="tab_settings">Settings</string>
+    <string name="empty_schedule_title">Nothing scheduled</string>
+    <string name="empty_schedule_subtitle">Your upcoming reminders will appear here.</string>
+
     <string name="tagline">Your reminders call you.</string>
     <string name="cd_settings">Settings</string>
     <string name="form_new_reminder">New reminder</string>
@@ -29,7 +34,6 @@
     <string name="day_tomorrow">Tomorrow</string>
     <string name="day_yesterday">Yesterday</string>
 
-    <!-- Dialogs, toasts, permission prompts -->
     <string name="msg_type_reminder_first">Type a reminder first</string>
     <string name="msg_reminder_saved">Reminder saved</string>
     <string name="msg_reminder_set">Reminder set</string>
@@ -43,7 +47,6 @@
     <string name="dialog_delete_title">Delete reminder?</string>
     <string name="action_delete">Delete</string>
 
-    <!-- Settings screen -->
     <string name="title_settings">Settings</string>
     <string name="section_appearance">Appearance</string>
     <string name="label_dynamic_color">Material You colors</string>
@@ -70,7 +73,6 @@
     <string name="about_version">Remember %1$s</string>
     <string name="voice_test_sample">Hi. This is your reminder.</string>
 
-    <!-- Call screen & notifications -->
     <string name="call_subtitle">Incoming reminder call</string>
     <string name="action_decline">Decline</string>
     <string name="action_answer">Answer</string>
