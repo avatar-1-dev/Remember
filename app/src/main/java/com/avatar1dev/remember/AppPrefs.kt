@@ -7,12 +7,26 @@ object AppPrefs {
     private const val KEY_DYNAMIC = "dynamic_color"
     private const val KEY_VOICE_NAME = "voice_name"
     private const val KEY_VOICE_FEMALE = "voice_female"
+    private const val KEY_THEME = "theme_mode"
 
+    const val THEME_AUTO = 0
+    const val THEME_LIGHT = 1
+    const val THEME_DARK = 2
+
+    // Off by default so the Night Call palette shows as designed.
     fun dynamicColor(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DYNAMIC, true)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_DYNAMIC, false)
 
     fun setDynamicColor(context: Context, on: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DYNAMIC, on).apply()
+    }
+
+    // 0 = follow the phone, 1 = light, 2 = dark.
+    fun themeMode(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_THEME, THEME_AUTO)
+
+    fun setThemeMode(context: Context, mode: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_THEME, mode).apply()
     }
 
     // Engine name of the chosen real voice. Empty when the user did not pick one yet.

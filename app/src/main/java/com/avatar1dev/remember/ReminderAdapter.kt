@@ -4,11 +4,8 @@ import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.PopupMenu
 import android.widget.TextView
-import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.materialswitch.MaterialSwitch
 import java.text.SimpleDateFormat
@@ -16,112 +13,134 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+// Night Call list. Flat for "Later today", sectioned by day for "All reminders".
 class ReminderAdapter(
+    context: Context,
+    private val showAlert: Boolean,
     private val onEdit: (Reminder) -> Unit,
     private val onDelete: (Reminder) -> Unit,
     private val onToggle: (Reminder, Boolean) -> Unit,
     private val onStar: (Reminder) -> Unit
-) : RecyclerView.Adapter<ReminderAdapter.Holder>() {
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
-    private val items = mutableListOf<Reminder>()
-    private val timeFmt = SimpleDateFormat("h:mm", Locale.getDefault())
-    private val periodFmt = SimpleDateFormat("a", Locale.getDefault())
-    private val dayFmt = SimpleDateFormat("EEE, dd MMM", Locale.getDefault())
+    private val appContext = context.applicationContext
+    private val rows = mutableListOf<Any>() // String header or Reminder
+    private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val dayFmt = SimpleDateFormat("EEE dd MMM", Locale.getDefault())
+    private val keyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
-    fun submit(list: List<Reminder>) {
-        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-            override fun getOldListSize(): Int = items.size
-            override fun getNewListSize(): Int = list.size
-            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean =
-                items[oldItemPosition].id == list[newItemPosition].id
-            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean =
-                items[oldItemPosition] == list[newItemPosition]
-        })
-        items.clear()
-        items.addAll(list)
-        diff.dispatchUpdatesTo(this)
+    fun submitFlat(list: List<Reminder>) {
+        rows.clear()
+        rows.addAll(list)
+        notifyDataSetChanged()
     }
 
-    override fun getItemCount(): Int = items.size
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_reminder, parent, false)
-        return Holder(view)
+    fun submitSectioned(list: List<Reminder>) {
+        rows.clear()
+        var lastKey = ""
+        for (r in list.sortedBy { it.at }) {
+            val key = keyFmt.format(Date(r.at))
+            if (key != lastKey) {
+                rows.add(dayLabel(r.at))
+                lastKey = key
+            }
+            rows.add(r)
+        }
+        notifyDataSetChanged()
     }
 
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        val item = items[position]
+    override fun getItemCount(): Int = rows.size
+
+    override fun getItemViewType(position: Int): Int =
+        if (rows[position] is String) 0 else 1
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == 0) {
+            HeaderHolder(inflater.inflate(R.layout.item_schedule_header, parent, false))
+        } else {
+            ItemHolder(inflater.inflate(R.layout.item_reminder, parent, false))
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (holder) {
+            is HeaderHolder -> holder.headerText.text = rows[position] as String
+            is ItemHolder -> bindItem(holder, rows[position] as Reminder)
+        }
+    }
+
+    private fun bindItem(holder: ItemHolder, item: Reminder) {
         val context = holder.itemView.context
-        val date = Date(item.at)
-        holder.timeText.text = timeFmt.format(date)
-        holder.periodText.text = periodFmt.format(date)
+        holder.timeText.text = timeFmt.format(Date(item.at))
         holder.titleText.text = item.title
-        holder.titleText.alpha = if (item.enabled) 1f else 0.5f
+        holder.itemView.alpha = if (item.enabled) 1f else 0.55f
 
-        holder.badgePhoneIcon.visibility = if (item.alertType == Reminder.ALERT_CALL) View.VISIBLE else View.GONE
-        holder.subLabel.visibility = if (position == 0 && item.enabled && item.alertType == Reminder.ALERT_CALL) View.VISIBLE else View.GONE
-
-        holder.chipSchedule.text = repeatShortLabel(context, item.repeat).ifEmpty { "Once" }
-        holder.chipCategory.text = item.category.ifEmpty { "General" }
-        holder.chipAlert.text = if (item.alertType == Reminder.ALERT_CALL) "Call" else "Alarm"
-        holder.chipDate.text = dayLabel(context, item.at)
+        val repeat = repeatLabel(context, item.repeat)
+        holder.metaText.text = if (showAlert) {
+            val alert = if (item.alertType == Reminder.ALERT_ALARM) {
+                context.getString(R.string.alert_alarm)
+            } else {
+                context.getString(R.string.alert_call)
+            }
+            repeat + " · " + alert
+        } else {
+            repeat
+        }
 
         holder.toggleSwitch.setOnCheckedChangeListener(null)
         holder.toggleSwitch.isChecked = item.enabled
         holder.toggleSwitch.setOnCheckedChangeListener { _, checked -> onToggle(item, checked) }
 
-        holder.deleteButton.setOnClickListener { onDelete(item) }
-        holder.overflowButton.setOnClickListener { v ->
+        holder.itemView.setOnClickListener { onEdit(item) }
+        holder.itemView.setOnLongClickListener { v ->
             val popup = PopupMenu(context, v)
-            popup.menu.add(0, 1, 0, context.getString(R.string.form_edit_reminder))
-            popup.menu.add(0, 2, 1, if (item.starred) "Unstar" else "Star")
-            popup.menu.add(0, 3, 2, context.getString(R.string.action_delete))
+            popup.menu.add(0, 1, 0, if (item.starred) context.getString(R.string.menu_unstar) else context.getString(R.string.menu_star))
+            popup.menu.add(0, 2, 1, context.getString(R.string.action_delete))
             popup.setOnMenuItemClickListener { mi ->
                 when (mi.itemId) {
-                    1 -> { onEdit(item); true }
-                    2 -> { onStar(item); true }
-                    3 -> { onDelete(item); true }
+                    1 -> {
+                        onStar(item)
+                        true
+                    }
+                    2 -> {
+                        onDelete(item)
+                        true
+                    }
                     else -> false
                 }
             }
             popup.show()
+            true
         }
-        holder.itemView.setOnClickListener { onEdit(item) }
     }
 
-    private fun repeatShortLabel(context: Context, repeat: Int): String = when (repeat) {
-        Reminder.REPEAT_DAILY -> context.getString(R.string.repeat_daily_short)
+    private fun repeatLabel(context: Context, repeat: Int): String = when (repeat) {
+        Reminder.REPEAT_DAILY -> context.getString(R.string.repeat_daily)
         Reminder.REPEAT_WEEKDAYS -> context.getString(R.string.repeat_weekdays_short)
-        Reminder.REPEAT_WEEKLY -> context.getString(R.string.repeat_weekly_short)
-        else -> ""
+        Reminder.REPEAT_WEEKLY -> context.getString(R.string.repeat_weekly)
+        else -> context.getString(R.string.repeat_once)
     }
 
-    private fun dayLabel(context: Context, at: Long): String {
-        val now = Calendar.getInstance()
+    private fun dayLabel(at: Long): String {
+        val today = Calendar.getInstance()
         val target = Calendar.getInstance().apply { timeInMillis = at }
-        val sameYear = now.get(Calendar.YEAR) == target.get(Calendar.YEAR)
-        val dayDiff = if (sameYear) target.get(Calendar.DAY_OF_YEAR) - now.get(Calendar.DAY_OF_YEAR) else 99
-        return when (dayDiff) {
-            0 -> context.getString(R.string.day_today)
-            1 -> context.getString(R.string.day_tomorrow)
-            -1 -> context.getString(R.string.day_yesterday)
+        val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+        return when {
+            keyFmt.format(target.time) == keyFmt.format(today.time) -> appContext.getString(R.string.day_today)
+            keyFmt.format(target.time) == keyFmt.format(tomorrow.time) -> appContext.getString(R.string.day_tomorrow)
             else -> dayFmt.format(Date(at))
         }
     }
 
-    class Holder(view: View) : RecyclerView.ViewHolder(view) {
-        val timeText: TextView = view.findViewById(R.id.timeText)
-        val periodText: TextView = view.findViewById(R.id.periodText)
-        val titleText: TextView = view.findViewById(R.id.titleText)
-        val subLabel: TextView = view.findViewById(R.id.subLabel)
-        val badgePhoneIcon: ImageView = view.findViewById(R.id.badgePhoneIcon)
-        val chipSchedule: TextView = view.findViewById(R.id.chipSchedule)
-        val chipCategory: TextView = view.findViewById(R.id.chipCategory)
-        val chipAlert: TextView = view.findViewById(R.id.chipAlert)
-        val chipDate: TextView = view.findViewById(R.id.chipDate)
-        val toggleSwitch: MaterialSwitch = view.findViewById(R.id.toggleSwitch)
-        val overflowButton: ImageButton = view.findViewById(R.id.overflowButton)
-        val deleteButton: ImageButton = view.findViewById(R.id.deleteButton)
+    class HeaderHolder(v: View) : RecyclerView.ViewHolder(v) {
+        val headerText: TextView = v.findViewById(R.id.headerText)
+    }
+
+    class ItemHolder(v: View) : RecyclerView.ViewHolder(v) {
+        val timeText: TextView = v.findViewById(R.id.timeText)
+        val titleText: TextView = v.findViewById(R.id.titleText)
+        val metaText: TextView = v.findViewById(R.id.metaText)
+        val toggleSwitch: MaterialSwitch = v.findViewById(R.id.toggleSwitch)
     }
 }

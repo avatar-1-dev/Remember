@@ -1,20 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_primary">#D96B5C</color>
-    <color name="brand_primary_dark">#B85243</color>
-    <color name="brand_primary_container">#FDECEA</color>
-    <color name="brand_on_primary_container">#7A2E24</color>
-    <color name="brand_secondary">#C97A6B</color>
-    <color name="bg">#F5F0EB</color>
+    <!-- Night Call — light palette -->
+    <color name="brand_primary">#E8501F</color>
+    <color name="on_brand">#FFFFFF</color>
+    <color name="brand_primary_dark">#C73E12</color>
+    <color name="brand_primary_container">#FFE4D9</color>
+    <color name="brand_on_primary_container">#8A2E0C</color>
+    <color name="brand_secondary">#FF7A4D</color>
+    <color name="bg">#F7F6FA</color>
     <color name="surface">#FFFFFF</color>
-    <color name="surface_muted">#F2EAE4</color>
-    <color name="on_surface">#2B221E</color>
-    <color name="text_muted">#7A6F68</color>
-    <color name="outline">#E8DDD6</color>
-    <color name="call_bg_top">#1C1714</color>
-    <color name="call_bg_mid">#4A241C</color>
-    <color name="call_bg_bottom">#D96B5C</color>
-    <color name="call_red">#E85A5A</color>
-    <color name="call_green">#5CB85C</color>
+    <color name="surface_muted">#EFEEF6</color>
+    <color name="on_surface">#15161C</color>
+    <color name="text_muted">#6E7180</color>
+    <color name="outline">#E4E3EE</color>
+    <color name="track_off">#D9D8E4</color>
+
+    <!-- Incoming call / alarm screen — light -->
+    <color name="call_bg_top">#FFF7F2</color>
+    <color name="call_bg_mid">#FFE3D5</color>
+    <color name="call_bg_bottom">#FFC7AE</color>
+    <color name="call_text">#15161C</color>
+    <color name="call_text_muted">#B315161C</color>
+    <color name="call_pill_bg">#CCFFFFFF</color>
+    <color name="call_pill_stroke">#1F15161C</color>
+    <color name="call_glow_start">#66FF6A3D</color>
+    <color name="call_glow_end">#00FF6A3D</color>
+    <color name="call_ring_fill">#14E8501F</color>
+    <color name="call_ring_stroke">#40E8501F</color>
+    <color name="call_snooze_bg">#1F15161C</color>
+    <color name="call_snooze_stroke">#4D15161C</color>
+    <color name="call_red">#E03636</color>
+    <color name="call_green">#1FA855</color>
+    <color name="on_call_green">#FFFFFF</color>
+    <color name="on_call_red">#FFFFFF</color>
+    <color name="call_done_bg">#E8501F</color>
+    <color name="call_done_text">#FFFFFF</color>
     <color name="star">#E0A040</color>
 </resources>
