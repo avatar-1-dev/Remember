@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
-    <solid android:color="#1AFFFFFF" />
+    <solid android:color="@color/call_ring_fill" />
     <stroke
         android:width="1.5dp"
-        android:color="#40FFFFFF" />
+        android:color="@color/call_ring_stroke" />
 </shape>

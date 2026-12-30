@@ -2,11 +2,11 @@
 <resources>
     <style name="Theme.Remember" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand_primary</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorOnPrimary">@color/on_brand</item>
         <item name="colorPrimaryContainer">@color/brand_primary_container</item>
         <item name="colorOnPrimaryContainer">@color/brand_on_primary_container</item>
         <item name="colorSecondary">@color/brand_secondary</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorOnSecondary">@color/on_brand</item>
         <item name="colorSecondaryContainer">@color/brand_primary_container</item>
         <item name="colorOnSecondaryContainer">@color/brand_on_primary_container</item>
         <item name="android:colorBackground">@color/bg</item>
@@ -15,6 +15,11 @@
         <item name="colorOnSurface">@color/on_surface</item>
         <item name="colorSurfaceVariant">@color/surface_muted</item>
         <item name="colorOnSurfaceVariant">@color/text_muted</item>
+        <item name="colorSurfaceContainerLowest">@color/surface</item>
+        <item name="colorSurfaceContainerLow">@color/surface</item>
+        <item name="colorSurfaceContainer">@color/surface</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_muted</item>
+        <item name="colorSurfaceContainerHighest">@color/surface_muted</item>
         <item name="colorOutline">@color/outline</item>
         <item name="colorOutlineVariant">@color/outline</item>
         <item name="colorError">@color/call_red</item>
@@ -25,10 +30,10 @@
         <item name="android:windowLightNavigationBar">true</item>
     </style>
 
-    <!-- Incoming call screen: fullscreen edge-to-edge over the violet gradient. -->
+    <!-- Incoming call / alarm screen: fullscreen edge-to-edge over the call gradient. -->
     <style name="Theme.Remember.Call" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/brand_primary</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorOnPrimary">@color/on_brand</item>
         <item name="android:windowBackground">@drawable/bg_call</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
@@ -40,37 +45,56 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <!-- Soft rounded Material 3 card used across screens. -->
     <style name="RememberCard" parent="Widget.Material3.CardView.Elevated">
         <item name="cardBackgroundColor">?attr/colorSurface</item>
-        <item name="cardCornerRadius">26dp</item>
-        <item name="cardElevation">1dp</item>
+        <item name="cardCornerRadius">14dp</item>
+        <item name="cardElevation">0dp</item>
         <item name="strokeColor">?attr/colorOutlineVariant</item>
         <item name="strokeWidth">1dp</item>
     </style>
 
-    <!-- Small uppercase label at the top of a card or section. -->
-    <style name="RememberSectionLabel">
-        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelMedium</item>
+    <style name="RememberEyebrow">
+        <item name="android:textSize">11sp</item>
         <item name="android:textColor">?attr/colorPrimary</item>
-        <item name="android:textSize">11.5sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.11</item>
+        <item name="android:letterSpacing">0.14</item>
+    </style>
+
+    <style name="RememberSectionLabel">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.14</item>
+    </style>
+
+    <style name="RememberPageTitle">
+        <item name="android:textSize">24sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.01</item>
     </style>
 
     <style name="RememberRowTitle">
-        <item name="android:textAppearance">@style/TextAppearance.Material3.TitleMedium</item>
-        <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:textSize">15.5sp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
-    <style name="RememberRowSubtitle">
-        <item name="android:textAppearance">@style/TextAppearance.Material3.BodySmall</item>
+    <style name="RememberRowMeta">
+        <item name="android:textSize">12.5sp</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
-        <item name="android:textSize">13sp</item>
-        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <style name="RememberSettingRow">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
     </style>
 </resources>

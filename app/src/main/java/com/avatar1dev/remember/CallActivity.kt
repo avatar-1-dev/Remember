@@ -10,6 +10,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.media.Ringtone
 import android.media.RingtoneManager
@@ -31,6 +32,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import java.util.Locale
 
+// Incoming reminder call screen. Reminder.ALERT_CALL rings like a phone call and speaks after Answer.
+// Reminder.ALERT_ALARM plays the alarm ringtone and shows Dismiss / Snooze right away.
 class CallActivity : AppCompatActivity() {
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null
@@ -43,6 +46,8 @@ class CallActivity : AppCompatActivity() {
     private var title: String = ""
     private var voiceName: String = ""
     private var voiceFemale: Boolean = false
+    private var alarmMode: Boolean = false
+    private var fired: Reminder? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,30 +97,34 @@ class CallActivity : AppCompatActivity() {
             stopRinging()
             finish()
         }
-        findViewById<View>(R.id.snoozeButton).setOnClickListener {
-            cancelNotification()
-            stopRinging()
-            val next = System.currentTimeMillis() + 10 * 60 * 1000L
-            val r = ReminderStore.add(this, title, next)
-            AlarmScheduler.schedule(this, r)
-            finish()
-        }
+        findViewById<View>(R.id.snoozeButton).setOnClickListener { snooze() }
 
-        if (intent.getBooleanExtra(EXTRA_ANSWER, false)) answer(animate = false) else startRinging()
+        if (alarmMode) {
+            enterAlarmMode()
+            startRinging()
+        } else if (intent.getBooleanExtra(EXTRA_ANSWER, false)) {
+            answer(animate = false)
+        } else {
+            startRinging()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val newId = intent.getLongExtra(EXTRA_ID, 0L)
-        if (!ReminderFire.consume(this, newId)) return
+        if (!bindIntent(intent)) return
         stopRinging()
         tts?.stop()
-        reminderId = newId
-        title = intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.default_reminder_title)
         resetToIncoming()
         updateCallUi()
-        if (intent.getBooleanExtra(EXTRA_ANSWER, false)) answer(animate = false) else startRinging()
+        if (alarmMode) {
+            enterAlarmMode()
+            startRinging()
+        } else if (intent.getBooleanExtra(EXTRA_ANSWER, false)) {
+            answer(animate = false)
+        } else {
+            startRinging()
+        }
     }
 
     private fun applyEdgeToEdgeFullscreen() {
@@ -128,9 +137,11 @@ class CallActivity : AppCompatActivity() {
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars = false
+        controller.isAppearanceLightStatusBars = !night
+        controller.isAppearanceLightNavigationBars = !night
     }
 
     private fun applyContentInsets() {
@@ -157,6 +168,13 @@ class CallActivity : AppCompatActivity() {
     private fun bindIntent(intent: Intent): Boolean {
         reminderId = intent.getLongExtra(EXTRA_ID, 0L)
         title = intent.getStringExtra(EXTRA_TITLE) ?: getString(R.string.default_reminder_title)
+        // Read the alert type before consume() removes or advances the reminder.
+        val found = ReminderStore.find(this, reminderId)
+        fired = found
+        val alert = found?.alertType
+            ?: intent.getStringExtra(EXTRA_ALERT)
+            ?: Reminder.ALERT_CALL
+        alarmMode = alert == Reminder.ALERT_ALARM
         return ReminderFire.consume(this, reminderId)
     }
 
@@ -170,6 +188,23 @@ class CallActivity : AppCompatActivity() {
         )
         findViewById<TextView>(R.id.callerName).setText(R.string.app_name)
         findViewById<TextView>(R.id.reminderText).text = title
+        findViewById<TextView>(R.id.callSubtitle).setText(
+            if (alarmMode) R.string.alarm_subtitle else R.string.call_subtitle
+        )
+        findViewById<TextView>(R.id.doneButton).setText(
+            if (alarmMode) R.string.action_dismiss else R.string.action_done
+        )
+    }
+
+    // Alarms do not need to be answered: show Dismiss / Snooze 10 min straight away.
+    private fun enterAlarmMode() {
+        findViewById<View>(R.id.incomingButtons).visibility = View.GONE
+        val after = findViewById<View>(R.id.afterAnswerButtons)
+        after.animate().cancel()
+        after.alpha = 1f
+        after.translationY = 0f
+        after.visibility = View.VISIBLE
+        findViewById<TextView>(R.id.statusText).text = ""
     }
 
     private fun resetToIncoming() {
@@ -220,6 +255,38 @@ class CallActivity : AppCompatActivity() {
         speak(title)
     }
 
+    // Snooze rings the same reminder again in 10 minutes instead of adding a new one.
+    private fun snooze() {
+        cancelNotification()
+        stopRinging()
+        val snoozeAt = System.currentTimeMillis() + SNOOZE_MILLIS
+        val current = ReminderStore.find(this, reminderId)
+        if (current != null) {
+            // Repeating reminder: consume() moved it to its next regular time.
+            // Keep that time and ring again at snoozeAt first.
+            val updated = current.copy(snoozeAt = snoozeAt)
+            ReminderStore.update(this, updated)
+            AlarmScheduler.schedule(this, updated)
+        } else {
+            // One-time reminder was removed when it fired. Put it back with the same id and snooze it.
+            val base = fired
+            val restored = Reminder(
+                id = reminderId,
+                title = title,
+                at = base?.at ?: System.currentTimeMillis(),
+                repeat = Reminder.REPEAT_NONE,
+                enabled = true,
+                starred = base?.starred ?: false,
+                category = base?.category ?: "General",
+                alertType = if (alarmMode) Reminder.ALERT_ALARM else Reminder.ALERT_CALL,
+                snoozeAt = snoozeAt
+            )
+            ReminderStore.put(this, restored)
+            AlarmScheduler.schedule(this, restored)
+        }
+        finish()
+    }
+
     private fun speak(text: String) {
         if (ttsReady) speakNow(text) else pendingSpeak = text
     }
@@ -233,9 +300,10 @@ class CallActivity : AppCompatActivity() {
     private fun startRinging() {
         startPulse()
         try {
+            val kind = if (alarmMode) RingtoneManager.TYPE_ALARM else RingtoneManager.TYPE_RINGTONE
             ringtone = RingtoneManager.getRingtone(
                 applicationContext,
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                RingtoneManager.getDefaultUri(kind)
             )
             ringtone?.play()
         } catch (_: Exception) {
@@ -247,7 +315,7 @@ class CallActivity : AppCompatActivity() {
                 @Suppress("DEPRECATION")
                 (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator)
             }
-            val pattern = longArrayOf(0, 1000, 1000)
+            val pattern = if (alarmMode) longArrayOf(0, 700, 500, 700, 900) else longArrayOf(0, 1000, 1000)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0))
             } else {
@@ -355,19 +423,28 @@ class CallActivity : AppCompatActivity() {
         const val EXTRA_ID = "id"
         const val EXTRA_TITLE = "title"
         const val EXTRA_ANSWER = "answer"
+        const val EXTRA_ALERT = "alert"
         private const val CHANNEL_ID = "reminder_calls_v2"
+        private const val SNOOZE_MILLIS = 10 * 60 * 1000L
 
         fun notifyId(id: Long): Int = (id % Int.MAX_VALUE).toInt()
 
         private fun actionCode(id: Long, slot: Int): Int = (notifyId(id) % 100_000_000) * 10 + slot
 
-        fun start(context: Context, id: Long, title: String) {
+        fun start(
+            context: Context,
+            id: Long,
+            title: String,
+            alertType: String = Reminder.ALERT_CALL
+        ) {
+            val isAlarm = alertType == Reminder.ALERT_ALARM
             val female = AppPrefs.voiceFemale(context)
             val seed = Avatars.seedFor(title, id)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val intent = Intent(context, CallActivity::class.java).apply {
                 putExtra(EXTRA_ID, id)
                 putExtra(EXTRA_TITLE, title)
+                putExtra(EXTRA_ALERT, alertType)
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -379,6 +456,7 @@ class CallActivity : AppCompatActivity() {
             val answerIntent = Intent(context, CallActivity::class.java).apply {
                 putExtra(EXTRA_ID, id)
                 putExtra(EXTRA_TITLE, title)
+                putExtra(EXTRA_ALERT, alertType)
                 putExtra(EXTRA_ANSWER, true)
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -403,7 +481,7 @@ class CallActivity : AppCompatActivity() {
                 )
                 ch.description = context.getString(R.string.channel_calls_description)
                 ch.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                // The call screen plays the ringtone and the vibration.
+                // The call / alarm screen plays the ringtone and the vibration itself.
                 ch.setSound(null, null)
                 ch.enableVibration(false)
                 nm.createNotificationChannel(ch)
@@ -415,12 +493,17 @@ class CallActivity : AppCompatActivity() {
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(title)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setCategory(if (isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_CALL)
                 .setOngoing(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(pi)
-                .addAction(0, context.getString(R.string.action_decline), declinePi)
-                .addAction(0, context.getString(R.string.action_answer), answerPi)
+
+            if (isAlarm) {
+                builder.addAction(0, context.getString(R.string.action_dismiss), declinePi)
+            } else {
+                builder.addAction(0, context.getString(R.string.action_decline), declinePi)
+                builder.addAction(0, context.getString(R.string.action_answer), answerPi)
+            }
 
             // Guard full-screen intent on Android 14+ when user has not granted it.
             val canFullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||

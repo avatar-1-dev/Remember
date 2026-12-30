@@ -18,27 +18,27 @@
         android:paddingBottom="36dp">
 
         <FrameLayout
-            android:layout_width="164dp"
-            android:layout_height="164dp">
+            android:layout_width="184dp"
+            android:layout_height="184dp">
 
             <View
                 android:id="@+id/callerGlowOuter"
-                android:layout_width="148dp"
-                android:layout_height="148dp"
+                android:layout_width="156dp"
+                android:layout_height="156dp"
                 android:layout_gravity="center"
                 android:background="@drawable/bg_circle_glow_ring" />
 
             <View
                 android:id="@+id/callerGlow"
-                android:layout_width="136dp"
-                android:layout_height="136dp"
+                android:layout_width="140dp"
+                android:layout_height="140dp"
                 android:layout_gravity="center"
                 android:background="@drawable/bg_circle_glow" />
 
             <ImageView
                 android:id="@+id/callerAvatar"
-                android:layout_width="100dp"
-                android:layout_height="100dp"
+                android:layout_width="98dp"
+                android:layout_height="98dp"
                 android:layout_gravity="center"
                 android:background="@drawable/bg_circle_avatar"
                 android:contentDescription="@null"
@@ -49,51 +49,48 @@
         </FrameLayout>
 
         <TextView
-            android:id="@+id/callerName"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="-0.02"
-            android:text="@string/app_name"
-            android:textColor="#FFFFFFFF"
-            android:textSize="30sp"
-            android:textStyle="bold" />
-
-        <TextView
             android:id="@+id/callSubtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="14dp"
             android:fontFamily="sans-serif-medium"
             android:letterSpacing="0.16"
             android:text="@string/call_subtitle"
             android:textAllCaps="true"
-            android:textColor="#CCFFFFFF"
+            android:textColor="@color/call_text_muted"
             android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/callerName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.02"
+            android:text="@string/app_name"
+            android:textColor="@color/call_text"
+            android:textSize="30sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/reminderText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:background="@drawable/bg_reminder_pill"
+            android:layout_marginTop="18dp"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:lineSpacingExtra="4dp"
-            android:paddingStart="22dp"
-            android:paddingTop="18dp"
-            android:paddingEnd="22dp"
-            android:paddingBottom="18dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text=""
-            android:textColor="#FFFFFFFF"
-            android:textSize="20sp" />
+            android:textColor="@color/call_text"
+            android:textSize="21sp" />
 
         <LinearLayout
             android:id="@+id/incomingButtons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="40dp"
+            android:layout_marginTop="44dp"
             android:gravity="center"
             android:orientation="horizontal">
 
@@ -109,11 +106,11 @@
                     android:layout_height="72dp"
                     android:background="@drawable/bg_circle_red"
                     android:contentDescription="@string/action_decline"
-                    android:elevation="8dp"
+                    android:elevation="4dp"
                     android:padding="22dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_call_end"
-                    app:tint="@android:color/white" />
+                    app:tint="@color/on_call_red" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -121,7 +118,7 @@
                     android:layout_marginTop="10dp"
                     android:fontFamily="sans-serif-medium"
                     android:text="@string/action_decline"
-                    android:textColor="#F2FFFFFF"
+                    android:textColor="@color/call_text_muted"
                     android:textSize="13.5sp" />
             </LinearLayout>
 
@@ -141,11 +138,11 @@
                     android:layout_height="72dp"
                     android:background="@drawable/bg_circle_green"
                     android:contentDescription="@string/action_answer"
-                    android:elevation="8dp"
+                    android:elevation="4dp"
                     android:padding="22dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_call"
-                    app:tint="@android:color/white" />
+                    app:tint="@color/on_call_green" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -153,7 +150,7 @@
                     android:layout_marginTop="10dp"
                     android:fontFamily="sans-serif-medium"
                     android:text="@string/action_answer"
-                    android:textColor="#F2FFFFFF"
+                    android:textColor="@color/call_text_muted"
                     android:textSize="13.5sp" />
             </LinearLayout>
         </LinearLayout>
@@ -162,7 +159,7 @@
             android:id="@+id/afterAnswerButtons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="34dp"
+            android:layout_marginTop="40dp"
             android:gravity="center"
             android:orientation="horizontal"
             android:visibility="gone">
@@ -177,11 +174,11 @@
                 android:paddingStart="22dp"
                 android:paddingEnd="24dp"
                 android:text="@string/action_done"
-                android:textColor="@color/brand_primary_dark"
-                app:backgroundTint="#FFFFFFFF"
+                android:textColor="@color/call_done_text"
+                app:backgroundTint="@color/call_done_bg"
                 app:cornerRadius="26dp"
                 app:icon="@drawable/ic_call_end"
-                app:iconTint="@color/brand_primary_dark" />
+                app:iconTint="@color/call_done_text" />
 
             <Space
                 android:layout_width="12dp"
@@ -198,12 +195,12 @@
                 android:paddingStart="20dp"
                 android:paddingEnd="22dp"
                 android:text="@string/action_snooze_10"
-                android:textColor="#FFFFFFFF"
-                app:backgroundTint="#1AFFFFFF"
+                android:textColor="@color/call_text"
+                app:backgroundTint="@color/call_snooze_bg"
                 app:cornerRadius="26dp"
                 app:icon="@drawable/ic_schedule"
-                app:iconTint="#FFFFFFFF"
-                app:strokeColor="#8CFFFFFF"
+                app:iconTint="@color/call_text"
+                app:strokeColor="@color/call_snooze_stroke"
                 app:strokeWidth="1.2dp" />
         </LinearLayout>
 
@@ -214,7 +211,7 @@
             android:layout_marginTop="16dp"
             android:minHeight="20dp"
             android:text=""
-            android:textColor="#D9FFFFFF"
+            android:textColor="@color/call_text_muted"
             android:textSize="13.5sp" />
     </LinearLayout>
 </FrameLayout>
