@@ -76,7 +76,7 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="section_caller_voice">Voice</string>
-    <string name="summary_caller_voice">Pick the real voice that speaks your reminders. The voices come from your phone's text-to-speech engine.</string>
+    <string name="summary_caller_voice">Pick the real voice that speaks your reminders. The voices come from your phone\'s text-to-speech engine.</string>
     <string name="label_caller_voice">Caller voice</string>
     <string name="voice_status_loading">Looking for voices on this phone…</string>
     <string name="voice_status_engine_failed">The text-to-speech engine did not start. Open phone voice settings to install one.</string>
